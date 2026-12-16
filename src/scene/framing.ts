@@ -1,0 +1,116 @@
+import { gsap } from 'gsap'
+import { MathUtils, Matrix4, Spherical, Vector3, type Vector2, type PerspectiveCamera } from 'three'
+import type { OrbitValue } from './liveCamera'
+import type { Orbit } from './input'
+import { settings } from '../tuning'
+
+const easeBack = gsap.parseEase('sine.inOut')
+const easeApproach = gsap.parseEase('power2.out')
+
+// The word stays at world scale. Interpolating inverse distance makes its
+// projected width change smoothly even when the two camera radii differ by 20x.
+export function createFraming(camera: PerspectiveCamera,
+  orbit: Pick<Orbit, 'enabled' | 'enableDamping' | 'maxDistance' | 'target' | 'update'>, wordWidth: number) {
+  const front = new Spherical(19, Math.PI / 2, 0)
+  const burst = new Spherical()
+  const from = new Spherical()
+  const offset = new Spherical()
+  const pan = new Vector3()
+  let startZoom = 1
+  let startLight = 0
+  let light = 0
+  let target = front
+  let start = 0
+  let duration = 0
+  let progress = 1
+
+  function apply(t: number) {
+    progress = t
+    const turn = target === front ? 1 - (1 - t) ** 2 : t
+    offset.theta = MathUtils.lerp(from.theta, target.theta, turn)
+    offset.phi = MathUtils.lerp(from.phi, target.phi, turn)
+    offset.radius = 1 / MathUtils.lerp(1 / from.radius, 1 / target.radius, t)
+    orbit.target.copy(pan).multiplyScalar(1 - turn)
+    camera.position.setFromSpherical(offset).add(orbit.target)
+    if (t === 1 && target === front) camera.position.set(0, 0, front.radius)
+    camera.zoom = MathUtils.lerp(startZoom, 1, t)
+    camera.lookAt(orbit.target)
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+    light = MathUtils.lerp(startLight, target === front ? 0 : 1, t)
+    if (t === 1) {
+      orbit.enabled = target === burst
+      if (orbit.enabled) orbit.update()
+    }
+  }
+
+  function move(toFront: boolean, durationMs: number, now = performance.now()) {
+    // Snapshot the actual view, including pan and manual zoom.
+    pan.copy(orbit.target)
+    from.setFromVector3(camera.position.clone().sub(pan))
+    startZoom = camera.zoom
+    startLight = light
+    if (orbit.enabled) {
+      orbit.enableDamping = false
+      orbit.update()
+      orbit.enableDamping = true
+    }
+    orbit.enabled = false
+    target = toFront ? front : burst
+    start = now
+    duration = durationMs
+    apply(duration ? 0 : 1)
+  }
+
+  function resize(width: number, height: number, reframe = false) {
+    const { zoom, yaw, elevation, perspective, frontWidth } = settings()
+    burst.set(perspective, MathUtils.degToRad(90 - elevation), MathUtils.degToRad(yaw))
+    camera.aspect = width / height
+    const halfHeight = Math.max(3.5, 7.55 / camera.aspect) / zoom
+    camera.fov = MathUtils.radToDeg(2 * Math.atan(halfHeight / burst.radius))
+    // Front width is in CSS pixels, independent of the burst view and DPR.
+    const pixels = Math.min(frontWidth, width * 0.85)
+    front.radius = burst.radius * height * wordWidth / (2 * halfHeight * pixels)
+    // The front pose can be farther away than the old orbit limit. Keep the
+    // whole distance range available when changing just one live camera axis.
+    orbit.maxDistance = Math.max(46, Math.ceil(front.radius * 1.25))
+    camera.far = Math.max(120, orbit.maxDistance + 30)
+    camera.updateProjectionMatrix()
+    if (target === front || progress < 1 || reframe) apply(progress)
+  }
+
+  return {
+    resize, move,
+    burstPoint(pointer: Vector2, out: Vector3) {
+      const eye = new Vector3().setFromSpherical(burst)
+      const basis = new Matrix4().lookAt(eye, new Vector3(), camera.up)
+      const halfHeight = burst.radius * Math.tan(MathUtils.degToRad(camera.fov) / 2)
+      return out.set(pointer.x * camera.aspect, pointer.y, 0).multiplyScalar(halfHeight).applyMatrix4(basis)
+    },
+    adjust(key: OrbitValue, value: number) {
+      if (progress < 1) apply(1)
+      // Flush any residual orbit damping before writing the requested pose.
+      offset.setFromVector3(camera.position.clone().sub(orbit.target))
+      const center = orbit.target.clone()
+      orbit.enableDamping = false
+      orbit.update()
+      orbit.target.copy(center)
+      if (key === 'azimuth') offset.theta = MathUtils.degToRad(value)
+      if (key === 'elevation') offset.phi = MathUtils.degToRad(90 - value)
+      if (key === 'distance') offset.radius = value
+      camera.position.setFromSpherical(offset).add(center)
+      orbit.update()
+      orbit.enableDamping = true
+    },
+    get light() { return light },
+    get progress() { return progress },
+    finishApproach() {
+      if (target === burst && progress < 1) apply(1)
+    },
+    update(now = performance.now()) {
+      if (progress === 1) return
+      const t = Math.min(1, (now - start) / duration)
+      apply(t === 1 ? 1 : target === front ? easeBack(t) : easeApproach(t))
+    },
+  }
+}
