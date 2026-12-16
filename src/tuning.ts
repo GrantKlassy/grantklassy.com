@@ -29,8 +29,8 @@ export const parameters = {
   grab: dial('Physics', 'Grab stiffness', 25, 5, 40, 1),
   throwPower: dial('Physics', 'Throw power', 1, 0, 3, 0.05),
 
-  impulse: dial('Explosions', 'Blast impulse', 1, 0, 3, 0.05),
-  spin: dial('Explosions', 'Spin', 1, 0, 3, 0.05),
+  impulse: dial('Explosions', 'Blast impulse', 2, 0, 3, 0.05),
+  spin: dial('Explosions', 'Spin', 1.5, 0, 3, 0.05),
   chargeDelay: dial('Explosions', 'Hold delay (s)', 0.24, 0, 1, 0.01),
   chargeTime: dial('Explosions', 'Charge time (s)', 1.05, 0.1, 3, 0.05),
   chargePower: dial('Explosions', 'Charge boost', 1.4, 0, 3, 0.05),
