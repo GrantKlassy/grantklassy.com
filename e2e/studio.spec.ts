@@ -367,6 +367,8 @@ test('debug preview can hold a blast open, then return on the configured deadlin
 
 test('live camera follows orbit, pan, dolly and reset independently of settings', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  // Keep the orbit drag on the background even after the burst.
+  await keepLettersStill(page)
   await page.goto('/?debug&backend=webgl2')
   await expect(page.locator('[data-ready]')).toHaveAttribute('data-ready', 'true')
   const panel = page.getByRole('region', { name: 'Scene settings' })
