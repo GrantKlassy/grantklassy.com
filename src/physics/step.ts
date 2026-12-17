@@ -1,6 +1,3 @@
-// Inner faces of the six Rapier walls, in world units.
-export const bounds = { halfWidth: 7, halfDepth: 4, floor: -1.38, ceiling: 5 } as const
-export const { floor } = bounds
 export const stepSeconds = 1 / 60
 
 // Bound catch-up after stalls so a slow frame cannot start a spiral of work.

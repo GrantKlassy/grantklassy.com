@@ -18,7 +18,7 @@ The word is a single 3D scene from the first frame. A front-facing perspective c
 | Toggle scene settings | Sliders button at the bottom | D |
 | Return to the front view | Debug settings → Front | Escape |
 
-The walls confine the letters. You can click or hold anywhere outside them to create an explosion there.
+Letters bounce off all four edges of the window. Zoom out to give them more room. The walls follow the camera as you orbit, pan or resize the window. If an edge moves past a letter, the letter moves back into view and keeps its velocity. You can click or hold anywhere in the scene to create an explosion.
 
 The letters stay in zero gravity from the opening click through every blast, grab and throw. Three seconds after the last click or tap, a single one-second transition pulls the camera back, turns it front-on, reassembles the letters and fades the lighting. Moving the pointer, scrolling and keyboard shortcuts don't extend the deadline. A held gesture pauses the countdown until release.
 
@@ -34,7 +34,7 @@ Press **D** at any time, use the sliders icon after a burst or open `/?debug`.
 - **Live camera** tracks the actual angle, distance, effective zoom, position and target. Its sliders work even at rest, and **Reset view** restores the current framing without firing a burst. Dragging, panning and zooming update the same values.
 - **Camera settings** controls the front width, the initial framing for a burst and how the camera responds to input. Saving or copying settings includes these defaults and omits transient camera movement.
 - **Physics → Letter depth** adjusts the current mode. Use **Front** and **Burst** to edit the two depths separately. Saving or copying settings includes both.
-- **Physics → Show bounding box** outlines the six collision walls in cyan. The outline stays visible when you close the panel or the camera returns to the front. Uncheck it or reload to hide it.
+- **Physics → Show bounding box** marks the four screen edges in cyan. The outline stays visible when you close the panel or the camera returns to the front. Uncheck it or reload to hide it.
 - **Particles** launch evenly in all directions from the blast point. Spark hue and spread both default to 360°, so each spark gets a random color from the whole rainbow.
 - Click a highlighted label to reset that value. **Defaults** restores the built-in settings for the current session.
 - **Save locally** writes the current values to this browser. To clear custom values, choose **Defaults** and then **Save locally**.

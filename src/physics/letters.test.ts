@@ -1,14 +1,32 @@
 import { describe, expect, it, beforeAll } from 'vitest'
-import { Vector3 } from 'three'
+import { Box3, PerspectiveCamera, Vector3 } from 'three'
 import { defaults } from '../tuning'
 import { createLetters, prepare, type Letters } from './letters'
-import { fixedStepper, floor, stepSeconds } from './step'
+import { fixedStepper, stepSeconds } from './step'
 
 const points: number[] = []
 for (const x of [-0.4, 0.4]) for (const y of [-0.5, 0.5]) for (const z of [-0.25, 0.25]) points.push(x, y, z)
 const hull = Float32Array.from(points)
 const word = [-2, -1, 0, 1, 2].map(x => ({ home: new Vector3(x, 0, 0), hull }))
 const center = new Vector3()
+
+function view() {
+  const camera = new PerspectiveCamera(30, 16 / 9, 0.05, 120)
+  camera.position.z = 19
+  camera.updateMatrixWorld()
+  return camera
+}
+
+function projectedHull(camera: PerspectiveCamera, letter: Letters['letters'][number], previous = false) {
+  const box = new Box3()
+  for (let i = 0; i < letter.hull.length; i += 3) {
+    const point = new Vector3().fromArray(letter.hull, i)
+    point.applyQuaternion(previous ? letter.lastRotation : letter.rotation)
+    point.add(previous ? letter.previous : letter.position)
+    box.expandByPoint(point.project(camera))
+  }
+  return box
+}
 
 function advance(sim: Letters, frames: number) {
   for (let i = 0; i < frames; i++) sim.step(stepSeconds)
@@ -25,6 +43,85 @@ function expectHome(sim: Letters) {
 beforeAll(async () => { await prepare() })
 
 describe('letter physics', () => {
+  it.each([
+    ['x', 1, 2], ['x', -1, -2], ['y', 1, -2], ['y', -1, 2],
+  ] as const)('rebounds at the projected %s edge (sign %i, depth offset %i)', (axis, sign, depth) => {
+    const camera = view()
+    const focus = new Vector3(2, 3, -1)
+    camera.position.set(12, 4, -14).add(focus)
+    camera.lookAt(focus)
+    camera.updateMatrixWorld()
+    const home = new Vector3(0, 0, depth).applyQuaternion(camera.quaternion).add(focus)
+    const sim = createLetters([{ home, hull }], () => {}, camera, focus)
+    try {
+      sim.configure({ ...defaults, drift: 0, drag: 0 })
+      sim.blast(center, 0)
+      const letter = sim.letters[0]!
+      const direction = new Vector3()
+      direction[axis] = sign
+      direction.applyQuaternion(camera.quaternion)
+      letter.body.setLinvel(direction.clone().multiplyScalar(10), true)
+      let peak = 0
+      for (let i = 0; i < 100; i++) {
+        advance(sim, 1)
+        const box = projectedHull(camera, letter)
+        const edge = sign > 0 ? box.max[axis] : -box.min[axis]
+        peak = Math.max(peak, edge)
+        if (edge < peak - 0.05) break
+      }
+      expect(peak).toBeGreaterThan(0.975)
+      expect(peak).toBeLessThan(1.025)
+      expect(direction.dot(letter.body.linvel())).toBeLessThan(0)
+    } finally { sim.dispose() }
+  })
+
+  it('gives a grabbed letter more room on zoom out and fits both poses after a sudden view change', () => {
+    const camera = view()
+    const focus = new Vector3()
+    const sim = createLetters([{ home: center, hull }], () => {}, camera, focus)
+    const letter = sim.letters[0]!
+    try {
+      sim.grab(0, new Vector3(100, 0, 0))
+      advance(sim, 90)
+      const x = letter.position.x
+      expect(projectedHull(camera, letter).max.x).toBeCloseTo(1, 2)
+      camera.position.z *= 2
+      camera.updateMatrixWorld()
+      advance(sim, 120)
+      expect(letter.position.x).toBeGreaterThan(1.9 * x)
+      expect(projectedHull(camera, letter).max.x).toBeCloseTo(1, 2)
+      sim.throwLetter(new Vector3(5, -2, 1))
+      const velocity = letter.body.linvel()
+      camera.aspect = 0.55
+      camera.zoom = 1.5
+      camera.updateProjectionMatrix()
+      focus.set(-4, 2, 1)
+      camera.position.set(-2, 3, 5)
+      camera.lookAt(focus)
+      camera.updateMatrixWorld()
+      sim.step(0)
+      const screen = new Box3(new Vector3(-1, -1, -1), new Vector3(1, 1, 1)).expandByScalar(1e-6)
+      expect(screen.containsBox(projectedHull(camera, letter))).toBe(true)
+      expect(screen.containsBox(projectedHull(camera, letter, true))).toBe(true)
+      expect(letter.body.linvel()).toEqual(velocity)
+    } finally { sim.dispose() }
+  })
+
+  it('tracks the visible top edge when a phone rotates during a drag', () => {
+    const camera = view()
+    const sim = createLetters([{ home: center, hull }], () => {}, camera, center)
+    try {
+      sim.grab(0, new Vector3(0, 100, 0))
+      for (const [width, height] of [[390, 844], [844, 390]] as const) {
+        camera.aspect = width / height
+        camera.updateProjectionMatrix()
+        for (let i = 0; i < 90; i++) sim.step(stepSeconds, (height - 12) / height)
+        const top = projectedHull(camera, sim.letters[0]!).max.y
+        expect((1 - top) * height / 2).toBeCloseTo(6, 0)
+      }
+    } finally { sim.dispose() }
+  })
+
   it('limits catch-up work and carries fractional time into the next frame', () => {
     let steps = 0
     const step = fixedStepper(() => steps++)
@@ -37,7 +134,8 @@ describe('letter physics', () => {
 
   it('floats across blasts and throws until the camera drives a single return', () => {
     const impacts: number[] = []
-    const sim = createLetters(word, speed => impacts.push(speed))
+    const camera = view()
+    const sim = createLetters(word, speed => impacts.push(speed), camera, center)
     try {
       sim.grab(2, new Vector3(0, 2, 0))
       advance(sim, 45)
@@ -45,7 +143,7 @@ describe('letter physics', () => {
       sim.throwLetter(new Vector3(3, -16, 0))
       advance(sim, 40)
       expect(impacts.length).toBeGreaterThan(0)
-      expect(sim.letters.every(l => l.position.y > floor)).toBe(true)
+      expect(sim.letters.every(l => l.position.clone().project(camera).y > -1)).toBe(true)
       advance(sim, 155)
       expect(sim.moving).toBe(true)
 
@@ -69,7 +167,7 @@ describe('letter physics', () => {
   })
 
   it('uses zero gravity by default and accepts live gravity and depth edits', () => {
-    const sim = createLetters(word, () => {})
+    const sim = createLetters(word, () => {}, view(), center)
     try {
       sim.configure({ ...defaults, drift: 0 })
       sim.blast(center, 0)

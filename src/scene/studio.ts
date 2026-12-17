@@ -1,9 +1,8 @@
 import { publishCamera, type OrbitValue } from './liveCamera'
 import { createFraming } from './framing'
-import { Box3, Box3Helper, Group, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, RingGeometry, Vector3, type LineBasicMaterial, type PerspectiveCamera } from 'three/webgpu'
+import { Group, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, RingGeometry, Vector3, type PerspectiveCamera } from 'three/webgpu'
 import { change, studio, useStudio, type Action, type Tap } from '../state'
 import type { createLetters, Letters } from '../physics/letters'
-import { bounds, floor } from '../physics/step'
 import { useTuning, settings, type Settings } from '../tuning'
 import { makeBurst } from './burst'
 import { bindInput, type Orbit } from './input'
@@ -26,16 +25,6 @@ export function buildStudio(word: Word, canvas: HTMLCanvasElement, camera: Persp
   glow.rotation.x = -Math.PI / 2
   glow.scale.set(5, 4, 1)
   const burst = makeBurst()
-  const { halfWidth, halfDepth, ceiling } = bounds
-  const walls = new Box3Helper(new Box3(
-    new Vector3(-halfWidth, floor, -halfDepth),
-    new Vector3(halfWidth, ceiling, halfDepth),
-  ), 0x66e4ff)
-  walls.visible = false
-  const wire = walls.material as LineBasicMaterial
-  wire.transparent = true
-  wire.opacity = 0.85
-  wire.depthWrite = false
   const circle = new RingGeometry(0.98, 1, 96)
   const halo = new MeshBasicMaterial({ transparent: true, depthWrite: false, color: 0x7654fe })
   const rings = Array.from({ length: 3 }, () => {
@@ -53,7 +42,7 @@ export function buildStudio(word: Word, canvas: HTMLCanvasElement, camera: Persp
     footprint.rotation.x = -Math.PI / 2
     return footprint
   })
-  group.add(sky, ...meshes, ...shadows, glow, burst.mesh, walls, ...rings)
+  group.add(sky, ...meshes, ...shadows, glow, burst.mesh, ...rings)
 
   let hue = settings().hue / 360
   let flash = 0
@@ -73,7 +62,7 @@ export function buildStudio(word: Word, canvas: HTMLCanvasElement, camera: Persp
   const framing = createFraming(camera, orbit, wordWidth)
   let simulation: { physics: Letters, input: ReturnType<typeof bindInput> } | undefined
   function connect(create: typeof createLetters) {
-    const physics = create(word, onImpact)
+    const physics = create(word, onImpact, camera, orbit.target)
     const input = bindInput(canvas, camera, orbit, meshes, physics, wake, framing.finishApproach, explode)
     simulation = { physics, input }
   }
@@ -81,10 +70,14 @@ export function buildStudio(word: Word, canvas: HTMLCanvasElement, camera: Persp
   const lamp = new Vector3()
   let spin = 0
 
-  let viewportWidth = 1, viewportHeight = 1
+  let viewportWidth = 1, viewportHeight = 1, visibleHeightRatio = 1
   function size(width: number, height: number) {
+    if (width <= 0 || height <= 0) return
     viewportWidth = width
     viewportHeight = height
+    // On touch screens, the Safari tint strips cover both ends of the canvas.
+    const inset = parseFloat(getComputedStyle(canvas).getPropertyValue('--edge-inset')) || 0
+    visibleHeightRatio = Math.max(1, height - 2 * inset) / height
     light.aspect.value = width / height
     framing.resize(width, height)
     wake()
@@ -114,7 +107,6 @@ export function buildStudio(word: Word, canvas: HTMLCanvasElement, camera: Persp
   const unsubscribe = useTuning.subscribe(configure)
   const stopDebug = useStudio.subscribe((next, prev) => {
     if (next.debug && !prev.debug) publishCamera(camera, orbit)
-    if (next.showBounds !== prev.showBounds) wake()
   })
 
   function adjustCamera(key: OrbitValue, value: number) {
@@ -200,7 +192,6 @@ export function buildStudio(word: Word, canvas: HTMLCanvasElement, camera: Persp
       light.reveal.value = framing.light
       setPageBackground(framing.light)
     }
-    walls.visible = state.showBounds
     if (state.returning) physics.returnStep(framing.progress)
     if (state.returning && framing.progress === 1) {
       burst.clear()
@@ -222,6 +213,9 @@ export function buildStudio(word: Word, canvas: HTMLCanvasElement, camera: Persp
     lamp.copy(camera.position).sub(orbit.target).setLength(cfg.lamp).add(source)
     lamp.y += (1 - Math.min(1, flash + charge)) * 2
     light.lamp.value.lerp(lamp, transition)
+    // Anchor the horizontal light pool to the bottom of the view at the orbit target.
+    const floor = orbit.target.y - camera.position.distanceTo(orbit.target) *
+      visibleHeightRatio / camera.projectionMatrix.elements[5]
     glow.position.set(source.x, floor, source.z)
     halo.opacity = charge * 0.86
     halo.color.setHSL(hue, 1, 0.65)
@@ -232,7 +226,7 @@ export function buildStudio(word: Word, canvas: HTMLCanvasElement, camera: Persp
       ring.scale.setScalar((1.6 + i * 0.24) * (1 - charge * 0.7))
       ring.rotation.set(time * 4 + i * 2, time * 3 + i * 1.2, time)
     }
-    const alpha = physics.moving ? physics.step(dt) : 1
+    const alpha = physics.moving ? physics.step(dt, visibleHeightRatio) : 1
     const depth = state.returning
       ? MathUtils.lerp(cfg.playDepth, cfg.frontDepth, framing.progress)
       : state.active ? cfg.playDepth : cfg.frontDepth
@@ -260,7 +254,6 @@ export function buildStudio(word: Word, canvas: HTMLCanvasElement, camera: Persp
     stopDebug()
     simulation?.input.dispose()
     burst.dispose()
-    walls.dispose()
     simulation?.physics.dispose()
     for (const asset of [quad, backdrop, metal, pool, shadow, circle, halo]) asset.dispose()
     for (const glyph of word) glyph.geometry.dispose()

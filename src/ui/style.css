@@ -224,6 +224,12 @@ input[type=range] {
   .coords { line-height: 16px; }
 }
 
+.wall-outline {
+  position: absolute;
+  inset: var(--edge-inset, 0px) 0;
+  pointer-events: none;
+  border: 2px solid #66e4ff;
+}
 .bounds {
   display: flex;
   align-items: center;

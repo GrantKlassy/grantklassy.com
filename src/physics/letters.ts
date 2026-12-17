@@ -1,7 +1,8 @@
 import RAPIER from '@dimforge/rapier3d-compat'
-import { Quaternion, Vector3 } from 'three'
+import { Quaternion, Vector3, type PerspectiveCamera } from 'three'
 import { settings, type Settings } from '../tuning'
-import { bounds, fixedStepper, floor, stepSeconds } from './step'
+import { fixedStepper, stepSeconds } from './step'
+import { createWalls } from './walls'
 
 export type Glyph = { home: Vector3, hull: Float32Array }
 type Impact = (speed: number, position: Vector3) => void
@@ -10,21 +11,10 @@ export const prepare = () => init ??= RAPIER.init()
 const identity = new Quaternion()
 const zero = new Vector3()
 
-export function createLetters(glyphs: Glyph[], impact: Impact) {
+export function createLetters(glyphs: Glyph[], impact: Impact, camera: PerspectiveCamera, focus: Vector3) {
   const world = new RAPIER.World({ x: 0, y: 0, z: 0 })
   world.timestep = stepSeconds
-  function wall(x: number, y: number, z: number, w: number, h: number, d: number) {
-    world.createCollider(RAPIER.ColliderDesc.cuboid(w, h, d).setTranslation(x, y, z))
-  }
-  const { halfWidth, halfDepth, ceiling } = bounds
-  const centerY = (ceiling + floor) / 2
-  const halfHeight = (ceiling - floor) / 2
-  wall(0, floor - 1, 0, halfWidth + 2, 1, halfDepth + 2)
-  wall(0, ceiling + 1, 0, halfWidth + 2, 1, halfDepth + 2)
-  for (const side of [-1, 1]) {
-    wall((halfWidth + 1) * side, centerY, 0, 1, halfHeight + 2, halfDepth + 2)
-    wall(0, centerY, (halfDepth + 1) * side, halfWidth + 2, halfHeight + 2, 1)
-  }
+  const walls = createWalls(world)
 
   const letters = glyphs.map(({ home, hull }) => {
     const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic()
@@ -34,13 +24,14 @@ export function createLetters(glyphs: Glyph[], impact: Impact) {
     const collider = world.createCollider(shape, body)
     return {
       body, home, hull, collider, position: home.clone(), previous: home.clone(),
-      rotation: new Quaternion(), lastRotation: new Quaternion(), lastImpact: -1, verticalSpeed: 0,
+      rotation: new Quaternion(), lastRotation: new Quaternion(), lastImpact: -1,
     }
   })
   let config = settings()
   // Collisions only run during play. Keep the hulls ready for the next blast
   // while the visible letters flatten on their way back to the front.
   let hullDepth = 1
+  let refit = true
   function configure(next: Settings) {
     config = next
     world.gravity.y = config.gravity
@@ -52,6 +43,7 @@ export function createLetters(glyphs: Glyph[], impact: Impact) {
       body.setLinearDamping(config.drag)
       body.setAngularDamping(config.spinDrag)
       if (hullDepth !== config.playDepth) {
+        refit = true
         const points = hull.map((v, index) => index % 3 === 2 ? v * config.playDepth : v)
         collider.setShape(new RAPIER.ConvexPolyhedron(points))
       }
@@ -76,6 +68,7 @@ export function createLetters(glyphs: Glyph[], impact: Impact) {
   // the camera's eased progress is the only clock. No collisions or gravity.
   function assemble(poses: { position: Vector3, quaternion: Quaternion }[]) {
     moving = false
+    refit = true
     held = -1
     pull = 0
     for (const [i, l] of letters.entries()) {
@@ -121,14 +114,13 @@ export function createLetters(glyphs: Glyph[], impact: Impact) {
     }
   }
 
-  const step = fixedStepper(() => {
+  const advance = fixedStepper(() => {
     if (!moving) return
     elapsed += stepSeconds
     for (const [i, l] of letters.entries()) {
       const { body, position, rotation } = l
       l.previous.copy(position)
       l.lastRotation.copy(rotation)
-      l.verticalSpeed = body.linvel().y
       if (pull) {
         force.subVectors(well, position)
         velocity.copy(body.linvel()).multiplyScalar(0.94)
@@ -140,7 +132,9 @@ export function createLetters(glyphs: Glyph[], impact: Impact) {
       } else if (i === held) {
         const frequency = config.grab
         velocity.copy(body.linvel()).multiplyScalar(1 - stepSeconds * frequency * 1.65)
-        force.subVectors(target, position)
+        force.copy(target)
+        walls.fit(force, rotation, l.hull, hullDepth)
+        force.sub(position)
         velocity.addScaledVector(force, stepSeconds * frequency ** 2).clampLength(0, 32)
         body.setLinvel(velocity, true)
         direction.copy(rotation).invert()
@@ -158,13 +152,29 @@ export function createLetters(glyphs: Glyph[], impact: Impact) {
     for (const l of letters) {
       l.position.copy(l.body.translation())
       l.rotation.copy(l.body.rotation())
-      const speed = l.body.linvel().y - l.verticalSpeed
-      if (speed > 3 && l.position.y < -0.4 && elapsed - l.lastImpact > 0.14) {
-        impact(speed, l.position)
-        l.lastImpact = elapsed
-      }
+      if (elapsed - l.lastImpact < 0.14) continue
+      world.contactPair(l.collider, walls.bottom, manifold => {
+        let impulse = 0
+        for (let i = 0; i < manifold.numContacts(); i++) impulse += manifold.contactImpulse(i)
+        const speed = impulse / l.body.mass()
+        if (speed > 3) {
+          impact(speed, l.position)
+          l.lastImpact = elapsed
+        }
+      })
     }
   })
+
+  function step(delta: number, visibleHeightRatio = 1) {
+    if (moving && (walls.update(camera, focus, visibleHeightRatio) || refit)) {
+      refit = false
+      for (const l of letters) {
+        if (walls.fit(l.position, l.rotation, l.hull, hullDepth)) l.body.setTranslation(l.position, true)
+        walls.fit(l.previous, l.lastRotation, l.hull, hullDepth)
+      }
+    }
+    return advance(delta)
+  }
 
   return {
     letters, step, blast, assemble, returnStep, configure,
@@ -179,9 +189,6 @@ export function createLetters(glyphs: Glyph[], impact: Impact) {
       held = index
       moving = true
       target.copy(point)
-      target.x = Math.max(-halfWidth, Math.min(halfWidth, target.x))
-      target.y = Math.max(floor + 0.6, Math.min(ceiling - 1, target.y))
-      target.z = Math.min(halfDepth - 1, Math.max(1 - halfDepth, target.z))
     },
     throwLetter(speed: Vector3) {
       if (held < 0) return

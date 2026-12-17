@@ -28,17 +28,18 @@
        Give each edge its own opaque box, over 10px tall and covering the
        sample point 4px inside the viewport. Taps still reach the canvas. */
     @media (any-pointer: coarse) {
+      :root { --edge-inset: 6px; }
       .browser-edge {
         position: fixed;
         z-index: 1;
         left: 0;
         right: 0;
-        height: 12px;
+        height: calc(2 * var(--edge-inset));
         background-color: inherit;
         pointer-events: none;
       }
-      .browser-edge.top { top: -6px; }
-      .browser-edge.bottom { bottom: -6px; }
+      .browser-edge.top { top: calc(-1 * var(--edge-inset)); }
+      .browser-edge.bottom { bottom: calc(-1 * var(--edge-inset)); }
     }
   </style>
 </head>

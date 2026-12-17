@@ -81,7 +81,7 @@ class Boundary extends Component<{ children: ReactNode }> {
 }
 
 function App() {
-  const { active, returning, ready, failed, backend, debug, pin } = useStudio()
+  const { active, returning, ready, failed, backend, debug, pin, showBounds } = useStudio()
   const idle = useTuning(s => s.idle)
   const pinned = debug && pin
   useEffect(() => {
@@ -94,6 +94,7 @@ function App() {
       <p>Couldn’t start the 3D scene.</p>
       <button onClick={retry}>Retry with WebGL2</button>
     </div> : <Boundary><Viewport /></Boundary>}
+    {showBounds && !failed && <div className="wall-outline" aria-hidden="true" />}
     {debug && !failed && <Debug burst={burst} front={returnToFront} />}
     {(active || returning) && ready && <DebugButton />}
   </div>

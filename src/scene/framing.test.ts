@@ -67,7 +67,7 @@ it('allows live camera edits at rest without changing the lighting or distance',
   expect(camera.position).toEqual(new Vector3(0, 0, distance))
 })
 
-it('keeps a background tap beyond the walls in view through the first zoom', () => {
+it('keeps a background tap near the top of the window in view through the first zoom', () => {
   const { camera, framing } = setup()
   framing.resize(390, 844)
   const tap = new Vector2(0.7, 0.82)

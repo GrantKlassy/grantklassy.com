@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { change, useStudio } from '../state'
-import { bounds } from '../physics/step'
 import { useLiveCamera } from '../scene/liveCamera'
 import { defaults, keys, parameters, saveSettings, settings, tune, useTuning, type Parameter } from '../tuning'
 
@@ -111,7 +110,7 @@ export function Debug({ burst, front }: { burst: () => void, front: () => void }
         <input type="checkbox" aria-label="Show bounding box" checked={showBounds}
           onChange={e => change({ showBounds: e.target.checked })} />
         <span>Show bounding box
-          <small>X ±{bounds.halfWidth} · Y {bounds.floor} to {bounds.ceiling} · Z ±{bounds.halfDepth}</small>
+          <small>Follows the edges of the window</small>
         </span>
       </label>}
       {keys.filter(k => parameters[k].group === group && k !== hiddenDepth).map(k => <Dial key={k} id={k} />)}

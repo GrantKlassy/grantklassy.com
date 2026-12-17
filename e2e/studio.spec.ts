@@ -198,8 +198,13 @@ test('WebGL2 supports throwing, orbit, zoom, charge and reset', async ({ page })
   await page.mouse.move(535, 345)
   await expect(page.locator('canvas')).toHaveCSS('cursor', 'move')
   await page.mouse.down()
-  await page.mouse.move(560, 178, { steps: 8 })
-  await expect.poll(async () => (await ink(page)).top).toBeLessThan(195)
+  await page.mouse.move(560, 1, { steps: 8 })
+  await expect.poll(async () => (await ink(page)).top).toBeLessThan(8)
+  // The same drag can reach the new ceiling after zooming out.
+  await page.keyboard.press('-')
+  await expect.poll(async () => (await ink(page)).top).toBeGreaterThan(40)
+  await page.mouse.move(565, 1)
+  await expect.poll(async () => (await ink(page)).top).toBeLessThan(8)
   await page.mouse.up()
   // A throw stays in flight until the full return, so start a fresh view for orbit.
   await page.keyboard.press('Escape')
@@ -436,9 +441,7 @@ test('live camera follows orbit, pan, dolly and reset independently of settings'
   await expect(target).toHaveText('0.00  0.00  0.00')
 })
 
-test('the collision box outlines the walls without clipping off-box sparks @mobile', async ({ page, isMobile }) => {
-  // Look straight down Z at half zoom. The nearest left edge is at 20.6%
-  // of the viewport width. An explosion at 8% must land well beyond it.
+test('the collision outline follows the viewport and taps still spark near the edge @mobile', async ({ page, isMobile }) => {
   await page.addInitScript(() => localStorage.setItem('grantklassy.tuning.v1', JSON.stringify({
     zoom: 0.5, yaw: 0, elevation: 0, approach: 0.1, speed: 0.2,
     impulse: 0, drift: 0, flash: 0, pointer: 0, size: 2, count: 200,
@@ -456,8 +459,8 @@ test('the collision box outlines the walls without clipping off-box sparks @mobi
       for (let x = 0; x < width * 0.22; x++) {
         const i = (y * width + x) * 3
         const r = pixels[i]!, g = pixels[i + 1]!, b = pixels[i + 2]!
-        if (x > width * 0.195 && g - r > 35 && b > g) wall++
-        if (x < width * 0.16 && Math.max(r, g, b) > 115) sparks++
+        if (x < 2 && g - r > 35 && b > g) wall++
+        if (x > 2 && x < width * 0.16 && Math.max(r, g, b) > 115) sparks++
       }
     }
     return { wall, sparks }
@@ -478,6 +481,7 @@ test('the collision box outlines the walls without clipping off-box sparks @mobi
   await expect.poll(frontWalls).toBeGreaterThan(100)
   const frontWithBounds = await frame(page)
   await tap(0.5)
+  await expectPageBackground(page, 'rgb(6, 7, 12)')
   await expect.poll(async () => (await measure()).wall).toBeGreaterThan(10)
   expect((await measure()).sparks).toBe(0)
   await tap(0.08)
