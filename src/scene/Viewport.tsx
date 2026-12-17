@@ -2,8 +2,11 @@ import { memo, useLayoutEffect, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei/core/OrbitControls.js'
 import { PerspectiveCamera } from 'three/webgpu'
+import { cameraLimits } from '../constants/camera'
+import { resolution } from '../constants/rendering'
+import { defaults } from '../constants/tuning'
 import { change, studio } from '../state'
-import { loadWord } from './model'
+import { disposeWord, loadWord } from './model'
 import { createRenderer, getRenderer } from './renderer'
 import { resolutionLimit, adaptiveScale } from './resolution'
 import { buildStudio } from './studio'
@@ -35,7 +38,7 @@ function World() {
     loadWord()
       .then(async word => {
         if (gone) {
-          for (const letter of word) letter.geometry.dispose()
+          disposeWord(word)
           return
         }
         const view = buildStudio(word, canvas, camera, orbit.current!, invalidate)
@@ -93,7 +96,7 @@ function World() {
         invalidate()
       }
       // Supersample the last idle frame without paying for it throughout a blast.
-      const scale = !moving ? resolutionLimit(2, size.width * size.height) : motionScale.current
+      const scale = !moving ? resolutionLimit(resolution.maxScale, size.width * size.height) : motionScale.current
       if (get().viewport.dpr !== scale) setDpr(scale)
       renderer.render(scene, camera)
     } catch (error) {
@@ -106,15 +109,16 @@ function World() {
       ref={orbit}
       domElement={renderer.domElement}
       enableDamping
-      dampingFactor={0.13}
-      rotateSpeed={0.68}
-      minDistance={2.3}
-      zoomSpeed={1.15}
+      minDistance={cameraLimits.minDistance}
     />
   )
 }
 
-const camera = { near: 0.05, far: 120, position: [0, 0, 19] as [number, number, number] }
+const camera = {
+  near: cameraLimits.near,
+  far: cameraLimits.far,
+  position: [0, 0, defaults.perspective] as [number, number, number],
+}
 
 // A parent update would reconfigure the canvas with the default DPR and
 // clear the frame we just rendered. The scene listens to commands directly.

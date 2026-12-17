@@ -1,7 +1,9 @@
 import RAPIER from '@dimforge/rapier3d-compat'
 import { Quaternion, Vector3, type PerspectiveCamera } from 'three'
-import { settings, type Settings } from '../tuning'
-import { fixedStepper, stepSeconds } from './step'
+import { settings } from '../tuning'
+import type { Settings } from '../constants/tuning'
+import { attraction, grab, launch, stepSeconds } from '../constants/physics'
+import { fixedStepper } from './step'
 import { createWalls } from './walls'
 
 export type Glyph = { home: Vector3; hull: Float32Array }
@@ -10,6 +12,7 @@ let init: Promise<void> | undefined
 export const prepare = () => (init ??= RAPIER.init())
 const identity = new Quaternion()
 const zero = new Vector3()
+const randomSigned = () => Math.random() * 2 - 1
 
 export function createLetters(glyphs: Glyph[], impact: Impact, camera: PerspectiveCamera, focus: Vector3) {
   const world = new RAPIER.World({ x: 0, y: 0, z: 0 })
@@ -35,31 +38,39 @@ export function createLetters(glyphs: Glyph[], impact: Impact, camera: Perspecti
       lastImpact: -1,
     }
   })
+  // Keep settings used by the next step current, but only write through to
+  // Rapier when a property of the world, colliders or bodies changed.
   let config = settings()
-  // Collisions only run during play. Keep the hulls ready for the next blast
-  // while the visible letters flatten on their way back to the front.
-  let hullDepth = 1
   let refit = true
-  function configure(next: Settings) {
-    config = next
-    world.gravity.y = config.gravity
-    world.forEachCollider(c => {
-      c.setRestitution(config.bounce)
-      c.setFriction(config.friction)
-    })
+  function applyProperties(next: Settings, prev?: Settings) {
+    const gravityChanged = next.gravity !== prev?.gravity
+    const materialChanged = next.bounce !== prev?.bounce || next.friction !== prev?.friction
+    const dampingChanged = next.drag !== prev?.drag || next.spinDrag !== prev?.spinDrag
+    // The original hull is unscaled. Only the play depth affects collisions.
+    const depthChanged = next.playDepth !== (prev?.playDepth ?? 1)
+    if (!gravityChanged && !materialChanged && !dampingChanged && !depthChanged) return
+
+    if (gravityChanged) world.gravity.y = next.gravity
+    if (materialChanged) {
+      world.forEachCollider(collider => {
+        collider.setRestitution(next.bounce)
+        collider.setFriction(next.friction)
+      })
+    }
+    if (depthChanged) refit = true
     for (const { body, collider, hull } of letters) {
-      body.setLinearDamping(config.drag)
-      body.setAngularDamping(config.spinDrag)
-      if (hullDepth !== config.playDepth) {
-        refit = true
-        const points = hull.map((v, index) => (index % 3 === 2 ? v * config.playDepth : v))
+      if (dampingChanged) {
+        body.setLinearDamping(next.drag)
+        body.setAngularDamping(next.spinDrag)
+      }
+      if (depthChanged) {
+        const points = hull.map((v, index) => (index % 3 === 2 ? v * next.playDepth : v))
         collider.setShape(new RAPIER.ConvexPolyhedron(points))
       }
       body.wakeUp()
     }
-    hullDepth = config.playDepth
   }
-  configure(config)
+  applyProperties(config)
 
   let moving = false
   let elapsed = 0
@@ -112,20 +123,24 @@ export function createLetters(glyphs: Glyph[], impact: Impact, camera: Perspecti
       l.lastRotation.copy(l.rotation)
       const delta = force.subVectors(l.position, point)
       const sign = Math.sign(delta.x) || 1
-      const strength = (0.48 + 0.62 * Math.exp(-delta.length() * 0.38)) * config.impulse
-      const rand = () => Math.random() * 2 - 1
+      const falloff = Math.exp(-delta.length() * config.falloff)
+      const strength = (launch.baseStrength + launch.distanceStrength * falloff) * config.impulse
       velocity
-        .set(sign * (2.3 + rand() * 3.4), 2 + rand() * 8, rand() * 8)
+        .set(
+          sign * (launch.lateralSpeed + randomSigned() * launch.lateralSpread),
+          launch.lift + randomSigned() * launch.spread,
+          randomSigned() * launch.spread,
+        )
         .multiplyScalar(strength)
-        .addScaledVector(delta.normalize(), strength * 2.8)
-      spin.set(rand(), rand(), rand()).multiplyScalar(14 * strength)
+        .addScaledVector(delta.normalize(), strength * launch.radialSpeed)
+      spin.set(randomSigned(), randomSigned(), randomSigned()).multiplyScalar(launch.spinSpeed * strength)
       l.body.setLinvel(velocity.multiplyScalar(power), true)
       l.body.setAngvel(spin.multiplyScalar(power * config.spin), true)
     }
   }
 
   function fitLetter(l: (typeof letters)[number]) {
-    if (walls.fit(l.position, l.rotation, l.hull, hullDepth)) l.body.setTranslation(l.position, true)
+    if (walls.fit(l.position, l.rotation, l.hull, config.playDepth)) l.body.setTranslation(l.position, true)
   }
 
   const advance = fixedStepper(() => {
@@ -137,24 +152,26 @@ export function createLetters(glyphs: Glyph[], impact: Impact, camera: Perspecti
       l.lastRotation.copy(rotation)
       if (pull) {
         force.subVectors(well, position)
-        velocity.copy(body.linvel()).multiplyScalar(0.94)
+        velocity.copy(body.linvel()).multiplyScalar(attraction.damping)
         spin.set(-force.y, force.x, Math.sin(i + elapsed * 4))
         velocity
-          .addScaledVector(force, pull * 0.58 * config.pull)
-          .addScaledVector(spin, pull * 0.24 * config.swirl)
-        body.setLinvel(velocity.clampLength(0, 17), true)
-        body.setAngvel(spin.multiplyScalar(pull * 3 * config.swirl), true)
+          .addScaledVector(force, pull * attraction.pull * config.pull)
+          .addScaledVector(spin, pull * attraction.swirl * config.swirl)
+        body.setLinvel(velocity.clampLength(0, attraction.maxSpeed), true)
+        body.setAngvel(spin.multiplyScalar(pull * attraction.spin * config.swirl), true)
       } else if (i === held) {
         const frequency = config.grab
-        velocity.copy(body.linvel()).multiplyScalar(1 - stepSeconds * frequency * 1.65)
+        velocity.copy(body.linvel()).multiplyScalar(1 - stepSeconds * frequency * grab.damping)
         force.copy(target)
-        walls.fit(force, rotation, l.hull, hullDepth)
+        walls.fit(force, rotation, l.hull, config.playDepth)
         force.sub(position)
-        velocity.addScaledVector(force, stepSeconds * frequency ** 2).clampLength(0, 32)
+        velocity.addScaledVector(force, stepSeconds * frequency ** 2).clampLength(0, grab.maxSpeed)
         body.setLinvel(velocity, true)
         direction.copy(rotation).invert()
-        spin.set(direction.x, direction.y, direction.z).multiplyScalar(direction.w < 0 ? -6 : 6)
-        spin.addScaledVector(force.set(velocity.y, -velocity.x, 0), 0.4)
+        spin
+          .set(direction.x, direction.y, direction.z)
+          .multiplyScalar(direction.w < 0 ? -grab.correction : grab.correction)
+        spin.addScaledVector(force.set(velocity.y, -velocity.x, 0), grab.tilt)
         body.setAngvel(spin, true)
       } else if (config.drift) {
         const t = elapsed * 1.2 + i * 2.4
@@ -170,12 +187,12 @@ export function createLetters(glyphs: Glyph[], impact: Impact, camera: Perspecti
       // A fast spin can carry a corner past the contact plane in one tick.
       // Correct the pose while leaving the rebound velocity to Rapier.
       fitLetter(l)
-      if (elapsed - l.lastImpact < 0.14) continue
+      if (elapsed - l.lastImpact < config.impactCooldown) continue
       world.contactPair(l.collider, walls.bottom, manifold => {
         let impulse = 0
         for (let i = 0; i < manifold.numContacts(); i++) impulse += manifold.contactImpulse(i)
         const speed = impulse / l.body.mass()
-        if (speed > 3) {
+        if (speed > config.impactThreshold) {
           impact(speed, l.position)
           l.lastImpact = elapsed
         }
@@ -188,7 +205,7 @@ export function createLetters(glyphs: Glyph[], impact: Impact, camera: Perspecti
       refit = false
       for (const l of letters) {
         fitLetter(l)
-        walls.fit(l.previous, l.lastRotation, l.hull, hullDepth)
+        walls.fit(l.previous, l.lastRotation, l.hull, config.playDepth)
       }
     }
     return advance(delta)
@@ -200,7 +217,10 @@ export function createLetters(glyphs: Glyph[], impact: Impact, camera: Perspecti
     blast,
     assemble,
     returnStep,
-    configure,
+    configure(next: Settings) {
+      applyProperties(next, config)
+      config = next
+    },
     get moving() {
       return moving
     },
@@ -218,12 +238,15 @@ export function createLetters(glyphs: Glyph[], impact: Impact, camera: Perspecti
     throwLetter(speed: Vector3) {
       if (held < 0) return
       const body = letters[held]!.body
-      body.setLinvel(velocity.copy(speed).multiplyScalar(config.throwPower).clampLength(0, 24), true)
+      body.setLinvel(
+        velocity.copy(speed).multiplyScalar(config.throwPower).clampLength(0, config.throwSpeed),
+        true,
+      )
       body.setAngvel(
         spin
-          .set(speed.y, -speed.x, speed.x * -0.6)
+          .set(speed.y, -speed.x, -speed.x * grab.throwTwist)
           .multiplyScalar(config.throwPower)
-          .clampLength(0, 16),
+          .clampLength(0, config.throwSpin),
         true,
       )
       held = -1

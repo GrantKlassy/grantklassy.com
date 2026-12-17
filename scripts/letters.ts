@@ -7,16 +7,14 @@ import { MeshoptEncoder } from 'meshoptimizer/encoder'
 import clipper from 'clipper-lib'
 import { ExtrudeGeometry, ShapePath } from 'three'
 import { mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
+import { capThreshold, extrusion, outline, vertexTolerance, wordmark } from './constants.ts'
 
-const source = create(
-  readFileSync('node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2'),
-)
+const source = create(readFileSync(wordmark.fontFile))
 if ('fonts' in source) throw new Error('Expected a single font')
-const font = source.getVariation({ wght: 800 })
-const word = 'grantklassy'
+const font = source.getVariation({ wght: wordmark.weight })
+const { text: word, tracking } = wordmark
 const run = font.layout(word)
-const scale = 2 / font.unitsPerEm
-const tracking = 0.045
+const scale = wordmark.emSize / font.unitsPerEm
 const doc = new Document()
 const scene = doc.createScene()
 const buffer = doc.createBuffer()
@@ -47,41 +45,35 @@ function build(glyph: Glyph) {
 
   // Variable fonts contain overlapping strokes. Union them before bevelling
   // and triangulate the inset face so cap triangles cannot cross or flicker.
-  const precision = 100000
+  const { precision } = outline
   const outlines = path.subPaths.map(part =>
-    part.getPoints(10).map(p => ({
+    part.getPoints(extrusion.curveSegments).map(p => ({
       X: Math.round(p.x * precision),
       Y: Math.round(p.y * precision),
     })),
   )
   const union = clipper.Clipper.SimplifyPolygons(outlines, clipper.PolyFillType.pftNonZero)
-  const inset = new clipper.ClipperOffset(4, 40)
+  const inset = new clipper.ClipperOffset(outline.miterLimit, outline.arcTolerance)
   inset.AddPaths(union, clipper.JoinType.jtMiter, clipper.EndType.etClosedPolygon)
   const result: clipper.Paths = []
-  inset.Execute(result, -0.028 * precision)
+  inset.Execute(result, -outline.inset * precision)
   const face = new ShapePath()
-  for (const contour of clipper.Clipper.CleanPolygons(result, 23)) {
+  for (const contour of clipper.Clipper.CleanPolygons(result, outline.cleanDistance)) {
     for (const [i, { X, Y }] of contour.entries()) {
       if (i === 0) face.moveTo(X / precision, Y / precision)
       else face.lineTo(X / precision, Y / precision)
     }
     face.currentPath?.closePath()
   }
-  const solid = new ExtrudeGeometry(face.toShapes(), {
-    curveSegments: 10,
-    depth: 0.48,
-    bevelThickness: 0.052,
-    bevelSize: 0.048,
-    bevelSegments: 7,
-  })
+  const solid = new ExtrudeGeometry(face.toShapes(), extrusion)
   solid.center()
   solid.deleteAttribute('uv')
-  const shape = mergeVertices(toCreasedNormals(solid, Math.PI / 3), 1e-5)
+  const shape = mergeVertices(toCreasedNormals(solid, Math.PI / 3), vertexTolerance)
   const points = shape.getAttribute('position')
   const normals = shape.getAttribute('normal')
   for (let i = 0; i < points.count; i++) {
     const z = points.getZ(i)
-    if (Math.abs(z) > 0.29199) normals.setXYZ(i, 0, 0, Math.sign(z))
+    if (Math.abs(z) > capThreshold) normals.setXYZ(i, 0, 0, Math.sign(z))
   }
   const primitive = doc.createPrimitive()
   for (const key of ['position', 'normal']) {
@@ -110,7 +102,7 @@ for (const [i, glyph] of run.glyphs.entries()) {
       .setMesh(mesh)
       .setTranslation([
         x + ((minX + maxX) / 2 + position.xOffset) * scale,
-        ((minY + maxY) / 2 + position.yOffset) * scale - 0.5,
+        ((minY + maxY) / 2 + position.yOffset) * scale + wordmark.baseline,
         0,
       ]),
   )

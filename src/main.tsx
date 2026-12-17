@@ -1,6 +1,7 @@
 import { Component, useEffect, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { change, studio, useStudio, type Action, type Tap } from './state'
+import { shortcuts } from './constants/controls'
+import { change, studio, useStudio, type Tap } from './state'
 import { useTuning } from './tuning'
 import { Debug, DebugButton } from './ui/Debug'
 import { watchIdle } from './idle'
@@ -49,21 +50,10 @@ function retry() {
   change({ failed: false, forceWebGL: true, ready: false, active: true, returning: false })
 }
 
-const keys: Record<string, Action> = {
-  ArrowRight: 'right',
-  ArrowLeft: 'left',
-  ArrowUp: 'up',
-  ArrowDown: 'down',
-  '+': 'in',
-  '=': 'in',
-  '-': 'out',
-  '0': 'reset',
-  r: 'reset',
-  ' ': 'blast',
-}
 window.addEventListener('keydown', e => {
   if (e.altKey || e.ctrlKey || e.metaKey || e.repeat) return
-  if (studio().failed) return
+  const { failed, debug, active, ready, returning, command } = studio()
+  if (failed) return
   if (
     e.target instanceof HTMLTextAreaElement ||
     (e.target instanceof HTMLInputElement && e.target.type === 'number')
@@ -72,13 +62,15 @@ window.addEventListener('keydown', e => {
     return
   }
   if (e.key.toLowerCase() === 'd') {
-    change({ debug: !studio().debug })
+    change({ debug: !debug })
     return
   }
   if (e.target instanceof HTMLElement && e.target.closest('button, input') && (e.key === ' ' || e.key === 'Enter'))
     return
   if (e.target instanceof HTMLInputElement && e.key.startsWith('Arrow')) return
-  if (!studio().active) {
+  const action = shortcuts[e.key.length === 1 ? e.key.toLowerCase() : e.key]
+  if (!active) {
+    if (action === 'reset' && ready && !returning) command('reset')
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault()
       burst()
@@ -86,11 +78,9 @@ window.addEventListener('keydown', e => {
     return
   }
   if (e.key === 'Escape') return returnToFront()
-  if (!studio().ready) return
-  const action = keys[e.key]
-  if (action) {
+  if (ready && action) {
     e.preventDefault()
-    studio().command(action)
+    command(action)
   }
 })
 

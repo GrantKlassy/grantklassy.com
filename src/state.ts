@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { OrbitValue } from './scene/liveCamera'
+import type { OrbitValue } from './constants/camera'
 
 export type Tap = Pick<MouseEvent, 'clientX' | 'clientY'>
 export type Action = 'enter' | 'close' | 'reset' | 'blast' | 'left' | 'right' | 'up' | 'down' | 'in' | 'out'

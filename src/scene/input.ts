@@ -1,6 +1,7 @@
 import type { ComponentRef } from 'react'
 import type { OrbitControls } from '@react-three/drei/core/OrbitControls.js'
 import { Plane, Raycaster, Vector2, Vector3, type Mesh, type PerspectiveCamera } from 'three'
+import { grab } from '../constants/physics'
 import type { Letters } from '../physics/letters'
 import { studio, type Tap } from '../state'
 import { settings } from '../tuning'
@@ -112,7 +113,7 @@ export function bindInput(
         }
         return
       }
-      if (!dragged && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 5) {
+      if (!dragged && Math.hypot(e.clientX - start.x, e.clientY - start.y) > settings().dragThreshold) {
         dragged = true
         if (index < 0) finishApproach()
       }
@@ -123,8 +124,11 @@ export function bindInput(
       focus.add(offset)
       const now = performance.now()
       velocity
-        .multiplyScalar(0.4)
-        .addScaledVector(previous.subVectors(focus, previous), 600 / Math.max(8, now - then))
+        .multiplyScalar(1 - grab.velocityWeight)
+        .addScaledVector(
+          previous.subVectors(focus, previous),
+          (1000 * grab.velocityWeight) / Math.max(grab.minSampleMs, now - then),
+        )
       previous.copy(focus)
       then = now
       physics.grab(index, focus)
@@ -141,7 +145,7 @@ export function bindInput(
       if (!dragged) {
         explode(point, 1 + charge() * settings().chargePower)
       } else if (index !== -1) {
-        if (performance.now() - then > 100) velocity.setScalar(0)
+        if (lastMove - then > grab.stationaryMs) velocity.setScalar(0)
         physics.throwLetter(velocity)
       }
       index = -1
@@ -171,9 +175,6 @@ export function bindInput(
     charge,
     reset,
     pick,
-    get pressing() {
-      return primary !== -1 && !dragged
-    },
     get lightStrength() {
       // Keep the pointer light on during a hold, then let it die away gradually.
       if (primary !== -1) return 1

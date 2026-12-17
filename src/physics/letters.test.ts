@@ -1,8 +1,9 @@
 import { describe, expect, it, beforeAll } from 'vitest'
 import { Box3, PerspectiveCamera, Vector3 } from 'three'
-import { defaults } from '../tuning'
+import { defaults } from '../constants/tuning'
 import { createLetters, prepare, type Letters } from './letters'
-import { fixedStepper, stepSeconds } from './step'
+import { stepSeconds } from '../constants/physics'
+import { fixedStepper } from './step'
 
 const points: number[] = []
 for (const x of [-0.4, 0.4]) for (const y of [-0.5, 0.5]) for (const z of [-0.25, 0.25]) points.push(x, y, z)
@@ -226,4 +227,45 @@ describe('letter physics', () => {
       sim.dispose()
     }
   })
+})
+
+it('leaves sleeping bodies alone during visual edits and applies live throw limits', () => {
+  const sim = createLetters([{ home: center, hull }], () => {}, view(), center)
+  const { body } = sim.letters[0]!
+  try {
+    body.sleep()
+    sim.configure({ ...defaults, hue: 90, brightness: 0.8 })
+    expect(body.isSleeping()).toBe(true)
+    sim.configure({ ...defaults, throwSpeed: 7, throwSpin: 3 })
+    sim.grab(0, center)
+    sim.throwLetter(new Vector3(100, -80, 0))
+    expect(new Vector3().copy(body.linvel()).length()).toBeCloseTo(7)
+    expect(new Vector3().copy(body.angvel()).length()).toBeCloseTo(3)
+    sim.configure({ ...defaults, throwSpin: 0 })
+    sim.grab(0, center)
+    sim.throwLetter(new Vector3(50, 10, 0))
+    expect(new Vector3().copy(body.angvel()).length()).toBe(0)
+  } finally {
+    sim.dispose()
+  }
+})
+
+it('filters floor effects by impact threshold without changing the rebound', () => {
+  function drop(impactThreshold: number) {
+    let hits = 0
+    const sim = createLetters([{ home: center, hull }], () => hits++, view(), center)
+    try {
+      sim.configure({ ...defaults, impactThreshold, drift: 0, drag: 0 })
+      sim.grab(0, center)
+      sim.throwLetter(new Vector3(0, -10, 0))
+      advance(sim, 38)
+      return { hits, velocity: sim.letters[0]!.body.linvel().y }
+    } finally {
+      sim.dispose()
+    }
+  }
+  const normal = drop(3)
+  expect(normal.hits).toBe(1)
+  expect(normal.velocity).toBeGreaterThan(0)
+  expect(drop(30)).toEqual({ hits: 0, velocity: normal.velocity })
 })

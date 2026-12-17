@@ -8,10 +8,11 @@ import {
   type Quaternion,
 } from 'three/webgpu'
 import { dot, floor, smoothstep, uv } from 'three/tsl'
-import { parameters, settings } from '../tuning'
+import { spark } from '../constants/rendering'
+import { parameters } from '../constants/tuning'
+import { settings } from '../tuning'
 
 const capacity = parameters.count.max
-const spacing = 1 / 38
 
 // Low-resolution firework sprites with a stepped gradient, like a Flash emitter.
 // Sample each spark's trajectory at fixed time intervals so its dotted trail
@@ -37,15 +38,17 @@ export function makeBurst() {
   let next = 0
 
   function spawn(at: Vector3, power: number, amount: number, impact = false) {
-    for (let i = 0; i < Math.min(capacity, amount); i++) {
+    const total = Math.min(capacity, amount)
+    const powerScale = Math.sqrt(power)
+    for (let i = 0; i < total; i++) {
       const bit = particles[next++ % capacity]!
       // Keep the projected spread close to the original front view as sparks travel in 3D.
-      const speed = (4 + Math.random() * 13) * Math.sqrt(power)
+      const speed = (spark.minSpeed + Math.random() * spark.speedRange) * powerScale
       bit.age = 0
-      bit.life = (0.55 + Math.random() * 0.6) * (impact ? 0.32 : 1)
+      bit.life = (spark.minLife + Math.random() * spark.lifeRange) * (impact ? spark.impactLifetime : 1)
       bit.start.copy(at)
       bit.velocity.randomDirection().multiplyScalar(speed)
-      bit.size = (0.09 + Math.random() * 0.11) * (impact ? 0.6 : 1)
+      bit.size = (spark.minSize + Math.random() * spark.sizeRange) * (impact ? spark.impactSize : 1)
       bit.hue = Math.random() - 0.5
     }
   }
@@ -57,20 +60,34 @@ export function makeBurst() {
     mesh.setColorAt(mesh.count++, tint.setHSL(hue, 1, lightness))
   }
 
+  function clear() {
+    next = 0
+    mesh.count = 0
+  }
+
   function update(dt: number, orientation: Quaternion, reveal: number) {
-    const { trails, size, lifetime, resistance, velocity, fall, sparkHue, spread, count } = settings()
+    if (!next) return false
+    const { trails, trailRate, size, lifetime, resistance, velocity, fall, sparkHue, spread, count } = settings()
+    if (!count) {
+      clear()
+      return false
+    }
+    const spacing = 1 / trailRate
     sprite.quaternion.copy(orientation)
     mesh.count = 0
-    for (const p of particles) {
+    // Before the ring buffer wraps, only the first 'next' slots have been written.
+    const used = Math.min(next, capacity)
+    for (let index = 0; index < used; index++) {
+      const p = particles[index]!
       p.age += dt
       const life = lifetime * p.life
-      if (!count || p.age >= life) continue
+      if (p.age >= life) continue
       const energy = 1 - p.age / life
       const width = p.size * size * Math.sqrt(energy) * reveal
       const hue = (sparkHue + spread * p.hue) / 360
-      for (let i = trails; i >= 0; i--) {
+      const steps = Math.min(trails, Math.floor(p.age * trailRate))
+      for (let i = steps; i >= 0; i--) {
         const t = p.age - spacing * i
-        if (t < 0) continue
         const weight = 1 - i / (trails + 1)
         const travel = resistance ? -Math.expm1(-t * resistance) / resistance : t
         sprite.position.copy(p.start).addScaledVector(p.velocity, travel * velocity)
@@ -79,21 +96,25 @@ export function makeBurst() {
       }
       stamp(width * 0.52, hue + 0.06, 0.78)
     }
-    if (mesh.count) {
-      mesh.instanceMatrix.needsUpdate = true
-      mesh.instanceColor!.needsUpdate = true
+    if (!mesh.count) {
+      clear()
+      return false
     }
-    return mesh.count > 0
+    // The reserved capacity includes every possible trail dot and core.
+    // Only upload the instances actually drawn on this frame.
+    for (const attribute of [mesh.instanceMatrix, mesh.instanceColor!]) {
+      attribute.clearUpdateRanges()
+      attribute.addUpdateRange(0, mesh.count * attribute.itemSize)
+      attribute.needsUpdate = true
+    }
+    return true
   }
 
   return {
     mesh,
     spawn,
     update,
-    clear() {
-      mesh.count = 0
-      for (const p of particles) p.age = Infinity
-    },
+    clear,
     dispose() {
       mesh.dispose()
       mesh.geometry.dispose()

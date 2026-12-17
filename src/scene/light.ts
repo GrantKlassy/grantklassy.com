@@ -25,6 +25,7 @@ import {
   vec3,
   vec4,
 } from 'three/tsl'
+import { background } from '../constants/rendering'
 
 // Everything in this studio is shaded in display space. The same nodes compile
 // to WGSL and GLSL, including the moving light and the reflected strip lights.
@@ -51,9 +52,8 @@ export function makeLight() {
   const luminosity = float(1).div(dot(offset, offset).mul(0.14).add(1))
   const spec = pow(max(0, dot(normalize(offset), r)), 18).mul(luminosity)
   const phase = r.y.mul(3.6).add(r.x.mul(2.6)).add(positionWorld.x.mul(0.6)).add(tint)
-  const rainbow = cos(vec3(phase).add(vec3(0, 4.2, 2.1)))
-    .mul(0.45)
-    .add(0.55)
+  const channels = vec3(0, 4.2, 2.1)
+  const rainbow = cos(vec3(phase).add(channels)).mul(0.45).add(0.55)
   const strip = (axis: typeof r.y, center: number, halfWidth: number, fade: number) =>
     smoothstep(halfWidth, halfWidth + fade, abs(axis.sub(center))).oneMinus()
   const slant = r.y.add(r.x.mul(0.28))
@@ -84,12 +84,10 @@ export function makeLight() {
   backdrop.vertexNode = vec4(positionLocal.xy, 0.999, 1)
   const p = screenUV.sub(0.5).mul(vec2(aspect, 1))
   const sky = length(p.mul(vec2(0.68, 1))).saturate()
-  const dark = mix(vec3(0.105, 0.107, 0.17), vec3(0.008, 0.009, 0.02), sky.mul(1.65).saturate())
+  const dark = mix(vec3(...background.center), vec3(...background.outer), sky.mul(background.falloff).saturate())
   const d = length(screenUV.sub(pointer).mul(vec2(aspect, 1)))
   const aura = exp(d.mul(-4)).mul(flash.mul(0.68).add(strength.mul(0.09)))
-  const glow = cos(vec3(tint).add(vec3(0, 4.2, 2.1)))
-    .mul(0.5)
-    .add(0.5)
+  const glow = cos(vec3(tint).add(channels)).mul(0.5).add(0.5)
   backdrop.colorNode = mix(vec3(1), dark.add(glow.mul(aura)), reveal)
 
   const shadow = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false })

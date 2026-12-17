@@ -1,7 +1,8 @@
 import { expect, it, vi } from 'vitest'
 import { Color, Matrix4, Quaternion, Vector3 } from 'three'
 import { makeBurst } from './burst'
-import { defaults, parameters } from '../tuning'
+import { defaults, parameters } from '../constants/tuning'
+import { useTuning } from '../tuning'
 
 function seedRandom() {
   let seed = 123
@@ -63,6 +64,31 @@ it('samples independent rainbow hues on the first and subsequent bursts', () => 
     expect(second).not.toEqual(first)
   } finally {
     random.mockRestore()
+    burst.dispose()
+  }
+})
+
+it('uses the trail rate and uploads only visible instances, including after a clear', () => {
+  const burst = makeBurst()
+  const orientation = new Quaternion()
+  try {
+    useTuning.setState({ trailRate: 20, trails: 5 })
+    burst.spawn(new Vector3(), 1, 2)
+    burst.update(0.11, orientation, 1)
+    // Each spark has a core, a head, and two dots spaced 50 ms apart.
+    expect(burst.mesh.count).toBe(8)
+    for (const buffer of [burst.mesh.instanceMatrix, burst.mesh.instanceColor!]) {
+      expect(buffer.updateRanges).toEqual([{ start: 0, count: buffer.itemSize * 8 }])
+    }
+    burst.clear()
+    expect(burst.update(0, orientation, 1)).toBe(false)
+    burst.spawn(new Vector3(), 1, 1)
+    burst.update(0, orientation, 1)
+    expect(burst.mesh.count).toBe(2)
+    expect(burst.update(10, orientation, 1)).toBe(false)
+    expect(burst.mesh.count).toBe(0)
+  } finally {
+    useTuning.setState(defaults)
     burst.dispose()
   }
 })

@@ -109,8 +109,6 @@ button:focus-visible {
   padding: 12px 20px;
   border: 1px solid #ddd;
   border-radius: 24px;
-}
-.error button:first-of-type {
   background: #111;
   color: white;
 }
@@ -127,6 +125,7 @@ input[type='range'] {
 .debug {
   --text: #1b1c24;
   --line: #e4e5ed;
+  --accent: #5344e8;
   position: absolute;
   right: max(16px, env(safe-area-inset-right));
   top: max(16px, env(safe-area-inset-top));
@@ -196,7 +195,7 @@ input[type='range'] {
   flex-grow: 1;
 }
 .debug .copy {
-  background: #5344e8;
+  background: var(--accent);
   color: white;
 }
 .debug .copy:hover:enabled {
@@ -211,7 +210,7 @@ input[type='range'] {
   gap: 5px;
 }
 .actions input {
-  accent-color: #5344e8;
+  accent-color: var(--accent);
   margin: 0;
 }
 .debug .actions button[aria-pressed='true'] {
@@ -260,7 +259,7 @@ input[type='range'] {
   display: block;
   text-align: left;
   font-size: 12px;
-  color: #5344e8;
+  color: var(--accent);
   font-weight: 600;
 }
 .dial button:disabled {
@@ -347,7 +346,7 @@ input[type='range'] {
   background: #f5f5fa;
   border-radius: 10px;
   color: #505065;
-  --text: #5344e8;
+  --text: var(--accent);
 }
 .live-title,
 .coords {
@@ -367,13 +366,13 @@ input[type='range'] {
   padding: 3px 7px;
   border-radius: 5px;
   font-size: 11px;
-  color: #5344e8;
+  color: var(--accent);
 }
 .live-title button:disabled {
   color: #737383;
 }
 .live-title output {
-  color: #5344e8;
+  color: var(--accent);
 }
 .live-camera .dial {
   min-height: 27px;

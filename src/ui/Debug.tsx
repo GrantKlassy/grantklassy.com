@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { change, useStudio } from '../state'
 import { useLiveCamera } from '../scene/liveCamera'
-import { defaults, keys, parameters, saveSettings, settings, tune, useTuning, type Parameter } from '../tuning'
-
-const groups = [...new Set(keys.map(k => parameters[k].group))]
+import { noticeDurationMs } from '../constants/controls'
+import { liveDials } from '../constants/camera'
+import { defaults, groups, keys, parameters, type Group, type Parameter } from '../constants/tuning'
+import { saveSettings, settings, tune, useTuning } from '../tuning'
 
 export function DebugButton() {
   const { debug, returning } = useStudio()
@@ -27,21 +28,15 @@ export function DebugButton() {
   )
 }
 
-const liveDials = [
-  { key: 'azimuth', label: 'Azimuth (°)', min: -180, max: 180, step: 0.1 },
-  { key: 'elevation', label: 'Elevation (°)', min: -90, max: 90, step: 0.1 },
-  { key: 'distance', label: 'Distance', min: 2.3, max: undefined, step: 0.01 },
-] as const
-
 function LiveCamera() {
   const view = useLiveCamera()
-  const { ready, adjustCamera, command } = useStudio()
+  const { ready, returning, adjustCamera, command } = useStudio()
   return (
     <>
       <div className="live-camera" role="group" aria-label="Live camera">
         <div className="live-title">
           Live camera
-          <button disabled={!ready} onClick={() => command('reset')}>
+          <button disabled={!ready || returning} onClick={() => command('reset')}>
             Reset view
           </button>
           <output aria-label="Live zoom">{view.zoom.toFixed(2)}×</output>
@@ -55,7 +50,7 @@ function LiveCamera() {
               min={min}
               max={max ?? view.maxDistance}
               step={step}
-              disabled={!ready}
+              disabled={!ready || returning}
               value={view[key]}
               onChange={e => adjustCamera(key, e.target.valueAsNumber)}
             />
@@ -122,18 +117,19 @@ function Dial({ id }: { id: Parameter }) {
 export function Debug({ burst, front }: { burst: () => void; front: () => void }) {
   const { active, ready, pin, backend, showBounds } = useStudio()
   const hiddenDepth = active ? 'frontDepth' : 'playDepth'
-  const [group, setGroup] = useState('Camera')
+  const [group, setGroup] = useState<Group>('Camera')
   const [notice, notify] = useState('')
   const [fallback, setFallback] = useState('')
   useEffect(() => {
     if (!notice) return
-    const timer = window.setTimeout(() => notify(''), 2400)
+    const timer = window.setTimeout(() => notify(''), noticeDurationMs)
     return () => window.clearTimeout(timer)
   }, [notice])
   async function copy() {
     const json = JSON.stringify(settings(), null, 2)
     try {
       await navigator.clipboard.writeText(json)
+      setFallback('')
       notify('Copied all settings as JSON')
     } catch {
       setFallback(json)
@@ -203,6 +199,7 @@ export function Debug({ burst, front }: { burst: () => void; front: () => void }
         <div className="actions">
           <button
             onClick={() => {
+              setFallback('')
               useTuning.setState(defaults)
               notify('Defaults restored for this session')
             }}

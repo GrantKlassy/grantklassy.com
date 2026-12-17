@@ -32,15 +32,19 @@ Press **D** at any time, use the sliders icon after a burst or open `/?debug`.
 
 - **Front** returns to the original word. **Burst** fires one explosion. **Hold open** pauses the click timeout while the panel is visible.
 - **Live camera** tracks the actual angle, distance, effective zoom, position and target. Its sliders work even at rest, and **Reset view** restores the current framing without firing a burst. Dragging, panning and zooming update the same values.
-- **Camera settings** controls the front width, the initial framing for a burst and how the camera responds to input. Saving or copying settings includes these defaults and omits transient camera movement.
+- **Camera settings** include the front width, initial burst framing, orbit, pan and wheel speeds. **Key orbit scale** adjusts arrow key movement. **Key zoom factor** sets the multiplier for each + or − press. Saving or copying includes these settings and omits the current camera pose.
+- **Timing** sets the idle timeout, move-in, reset and return durations. Set **Reset view (s)** to zero for an instant camera reset. Live camera controls pause during reassembly.
 - **Physics → Letter depth** adjusts the current mode. Use **Front** and **Burst** to edit the two depths separately. Saving or copying settings includes both.
+- **Physics → Drag threshold (px)** sets how far a pointer must move to turn a tap into a drag. **Max throw speed** and **Max throw spin** cap the motion after applying throw power.
 - **Physics → Show bounding box** marks the four screen edges in cyan. The outline stays visible when you close the panel or the camera returns to the front. Uncheck it or reload to hide it.
-- **Particles** launch evenly in all directions from the blast point. Spark hue and spread both default to 360°, so each spark gets a random color from the whole rainbow.
+- **Explosions** controls how blast strength falls off with distance and how visible the charge rings are. **Impact threshold** sets the minimum change in speed for floor effects. **Impact cooldown (s)** limits how often each letter triggers them.
+- **Lighting → Impact flash cap** sets the brightest floor flash. **Particles → Impact sparks (%)** sets the fraction of the normal spark count emitted on contact. **Impact power** changes their launch speed.
+- **Particles** launch evenly in all directions from the blast point. Spark hue and spread both default to 360°, so each spark gets a random color from the whole rainbow. **Trail rate (Hz)** controls the spacing between successive trail dots. Higher rates place them closer together.
 - Click a highlighted label to reset that value. **Defaults** restores the built-in settings for the current session.
 - **Save locally** writes the current values to this browser. To clear custom values, choose **Defaults** and then **Save locally**.
 - **Copy settings** copies all parameter values as JSON for sharing. If clipboard access is unavailable, copy the text from the field that appears.
 
-The default values, slider limits and steps live in `src/tuning.ts`.
+Edit `src/constants/tuning.ts` to change a saved control’s default, range or step. The debug panel and storage validation use the same definitions. Fixed camera, input, rendering and physics settings live alongside them in `src/constants/`. Mesh generation uses `scripts/constants.ts`.
 
 ## Development
 
@@ -55,17 +59,18 @@ npm run dev
 Run `nvm use` in subsequent shells. Use localhost or HTTPS for WebGPU. Add `?backend=webgl2` to exercise the graphics fallback.
 
 ```sh
+npm run format:check
 npm test
 npm run build
 npx playwright install chromium webkit
 npm run test:e2e
 ```
 
-The build includes strict type checking. Playwright serves the built site on port 4192. It checks the front view and the timed return on the same canvas, exercises both graphics backends and checks controls, debug settings, touch gestures and recovery from a failed model request.
+Run `npm run format` to apply Prettier. CI checks formatting before testing. The build includes strict type checking. Playwright serves the built site on port 4192. It checks the front view and the timed return on the same canvas, exercises both graphics backends and checks controls, debug settings, touch gestures and recovery from a failed model request.
 
 ## Implementation
 
-- Vite builds the static site. React manages the controls and Zustand carries discrete commands. React Three Fiber coordinates the canvas, Drei handles the camera and GSAP eases the camera moves.
+- Vite builds the static site. React manages the controls and Zustand carries discrete commands. React Three Fiber coordinates the canvas, Drei handles orbit controls and `src/scene/framing.ts` eases the camera moves. `src/scene/stage.ts` owns the meshes, lighting and visual effects.
 - Three.js renders the bevels, reflections, moving light and shadows with TSL on WebGPU or WebGL2. Fireworks use a single instanced mesh with pixelated sprites and stepped trails. The last idle frame uses a higher resolution where the pixel budget permits.
 - Rapier WASM runs at 60 fixed steps per second with interpolation between poses. Each letter has its own convex hull. The visible holes and concave edges are exact for pointer picking but simplified for collisions.
 - `npm run assets` regenerates `public/letters.glb` from the packaged Manrope font. Fontkit reads the outlines, Clipper joins overlapping strokes, Three.js creates bevels and glTF Transform writes the Meshopt-compressed asset.

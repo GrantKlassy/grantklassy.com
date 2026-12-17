@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat'
 import { MathUtils, Quaternion, Vector3, type PerspectiveCamera } from 'three'
+import { minWallHalfExtent } from '../constants/physics'
 
 // In camera space the visible half-width and half-height are proportional to
 // distance from the eye. Each screen edge therefore defines a sloping plane.
@@ -39,7 +40,7 @@ export function createWalls(world: RAPIER.World) {
     // target for the letters even when zoomed in very close.
     const radius = Math.max(x, y) * distance
     const start = Math.max(camera.near, distance - radius, distance / 2)
-    const end = Math.min(camera.far, Math.max(distance + radius, 3 / Math.min(x, y)))
+    const end = Math.min(camera.far, Math.max(distance + radius, minWallHalfExtent / Math.min(x, y)))
     if (
       eye.equals(camera.position) &&
       orientation.equals(camera.quaternion) &&
@@ -72,29 +73,33 @@ export function createWalls(world: RAPIER.World) {
   function fit(position: Vector3, pose: Quaternion, hull: Float32Array, depth: number) {
     center.subVectors(position, eye).applyQuaternion(inverse)
     rotation.multiplyQuaternions(inverse, pose)
-    let l = -Infinity,
-      r = -Infinity,
-      b = -Infinity,
-      t = -Infinity
+    let leftExtent = -Infinity,
+      rightExtent = -Infinity,
+      bottomExtent = -Infinity,
+      topExtent = -Infinity
     let closest = -Infinity,
       furthest = Infinity
     for (let i = 0; i < hull.length; i += 3) {
       point.fromArray(hull, i)
       point.z *= depth
       const { x, y, z } = point.applyQuaternion(rotation)
-      l = Math.max(l, z * slopeX - x)
-      r = Math.max(r, z * slopeX + x)
-      b = Math.max(b, z * slopeY - y)
-      t = Math.max(t, z * slopeY + y)
+      leftExtent = Math.max(leftExtent, z * slopeX - x)
+      rightExtent = Math.max(rightExtent, z * slopeX + x)
+      bottomExtent = Math.max(bottomExtent, z * slopeY - y)
+      topExtent = Math.max(topExtent, z * slopeY + y)
       closest = Math.max(closest, z)
       furthest = Math.min(furthest, z)
     }
-    const minDepth = Math.max(near + closest, (l + r) / (2 * slopeX), (b + t) / (2 * slopeY))
-    const d = MathUtils.clamp(-center.z, minDepth, far + furthest)
-    const x = MathUtils.clamp(center.x, l - slopeX * d, slopeX * d - r)
-    const y = MathUtils.clamp(center.y, b - slopeY * d, slopeY * d - t)
-    if (x === center.x && y === center.y && -d === center.z) return false
-    position.set(x, y, -d).applyQuaternion(orientation).add(eye)
+    const minDepth = Math.max(
+      near + closest,
+      (leftExtent + rightExtent) / (2 * slopeX),
+      (bottomExtent + topExtent) / (2 * slopeY),
+    )
+    const distance = MathUtils.clamp(-center.z, minDepth, far + furthest)
+    const x = MathUtils.clamp(center.x, leftExtent - slopeX * distance, slopeX * distance - rightExtent)
+    const y = MathUtils.clamp(center.y, bottomExtent - slopeY * distance, slopeY * distance - topExtent)
+    if (x === center.x && y === center.y && -distance === center.z) return false
+    position.set(x, y, -distance).applyQuaternion(orientation).add(eye)
     return true
   }
 

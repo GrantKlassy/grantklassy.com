@@ -1,11 +1,10 @@
-import { gsap } from 'gsap'
 import { MathUtils, Matrix4, Spherical, Vector3, type Vector2, type PerspectiveCamera } from 'three'
-import type { OrbitValue } from './liveCamera'
+import { cameraLimits, type OrbitValue } from '../constants/camera'
 import type { Orbit } from './input'
 import { settings } from '../tuning'
 
-const easeBack = gsap.parseEase('sine.inOut')
-const easeApproach = gsap.parseEase('power2.out')
+const easeBack = (t: number) => (1 - Math.cos(Math.PI * t)) / 2
+const easeApproach = (t: number) => 1 - (1 - t) ** 3
 
 // The word stays at world scale. Interpolating inverse distance makes its
 // projected width change smoothly even when the two camera radii differ by 20x.
@@ -14,11 +13,13 @@ export function createFraming(
   orbit: Pick<Orbit, 'enabled' | 'enableDamping' | 'maxDistance' | 'target' | 'update'>,
   wordWidth: number,
 ) {
-  const front = new Spherical(19, Math.PI / 2, 0)
+  const front = new Spherical(settings().perspective, Math.PI / 2, 0)
   const burst = new Spherical()
   const from = new Spherical()
   const offset = new Spherical()
   const pan = new Vector3()
+  const relative = new Vector3()
+  const center = new Vector3()
   let startZoom = 1
   let startLight = 0
   let light = 0
@@ -50,7 +51,7 @@ export function createFraming(
   function move(toFront: boolean, durationMs: number, now = performance.now()) {
     // Snapshot the actual view, including pan and manual zoom.
     pan.copy(orbit.target)
-    from.setFromVector3(camera.position.clone().sub(pan))
+    from.setFromVector3(relative.subVectors(camera.position, pan))
     startZoom = camera.zoom
     startLight = light
     if (orbit.enabled) {
@@ -60,6 +61,9 @@ export function createFraming(
     }
     orbit.enabled = false
     target = toFront ? front : burst
+    // Use the shorter arc when a reset crosses the ±180° seam.
+    if (from.theta - target.theta > Math.PI) from.theta -= 2 * Math.PI
+    if (target.theta - from.theta > Math.PI) from.theta += 2 * Math.PI
     start = now
     duration = durationMs
     apply(duration ? 0 : 1)
@@ -71,18 +75,23 @@ export function createFraming(
     camera.aspect = width / height
     // Use the extra vertical room in portrait to show larger letters. Ease
     // into the tighter framing as the viewport narrows, up to a 25% boost.
-    const halfWidth = MathUtils.clamp(6.25 * Math.sqrt(camera.aspect), 5, 6.25)
-    const halfHeight = Math.max(3, halfWidth / camera.aspect) / zoom
+    const { landscapeHalfWidth, portraitHalfWidth, minHalfHeight } = cameraLimits
+    const halfWidth = MathUtils.clamp(
+      landscapeHalfWidth * Math.sqrt(camera.aspect),
+      portraitHalfWidth,
+      landscapeHalfWidth,
+    )
+    const halfHeight = Math.max(minHalfHeight, halfWidth / camera.aspect) / zoom
     camera.fov = MathUtils.radToDeg(2 * Math.atan(halfHeight / burst.radius))
     // Front width is in CSS pixels, independent of the burst view and DPR.
-    const pixels = Math.min(frontWidth, width * 0.85)
+    const pixels = Math.min(frontWidth, width * cameraLimits.maxFrontFraction)
     front.radius = (burst.radius * height * wordWidth) / (2 * halfHeight * pixels)
     // The front pose can be farther away than the old orbit limit. Keep the
     // whole distance range available when changing just one live camera axis.
-    orbit.maxDistance = Math.max(46, Math.ceil(front.radius * 1.25))
-    camera.far = Math.max(120, orbit.maxDistance + 30)
-    camera.updateProjectionMatrix()
+    orbit.maxDistance = Math.max(cameraLimits.minOrbitRange, Math.ceil(front.radius * cameraLimits.frontMargin))
+    camera.far = Math.max(cameraLimits.far, orbit.maxDistance + cameraLimits.farPadding)
     if (target === front || progress < 1 || reframe) apply(progress)
+    else camera.updateProjectionMatrix()
   }
 
   return {
@@ -100,8 +109,8 @@ export function createFraming(
     adjust(key: OrbitValue, value: number) {
       if (progress < 1) apply(1)
       // Flush any residual orbit damping before writing the requested pose.
-      offset.setFromVector3(camera.position.clone().sub(orbit.target))
-      const center = orbit.target.clone()
+      offset.setFromVector3(relative.subVectors(camera.position, orbit.target))
+      center.copy(orbit.target)
       orbit.enableDamping = false
       orbit.update()
       orbit.target.copy(center)

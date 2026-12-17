@@ -1,11 +1,17 @@
 import { expect, test, type Page } from '@playwright/test'
 import sharp from 'sharp'
+import { groups, keys, parameters, storageKey, type Settings } from '../src/constants/tuning'
+
+async function seedSettings(page: Page, values: Partial<Settings>) {
+  await page.addInitScript(({ key, values }) => localStorage.setItem(key, JSON.stringify(values)), {
+    key: storageKey,
+    values,
+  })
+}
 
 // Picking a specific letter requires a stationary target in the gesture tests.
-async function keepLettersStill(page: Page) {
-  await page.addInitScript(() =>
-    localStorage.setItem('grantklassy.tuning.v1', JSON.stringify({ impulse: 0, drift: 0, count: 0 })),
-  )
+function keepLettersStill(page: Page) {
+  return seedSettings(page, { impulse: 0, drift: 0, count: 0 })
 }
 
 async function frame(page: Page) {
@@ -485,24 +491,19 @@ test('the collision outline follows the viewport and taps still spark near the e
   page,
   isMobile,
 }) => {
-  await page.addInitScript(() =>
-    localStorage.setItem(
-      'grantklassy.tuning.v1',
-      JSON.stringify({
-        zoom: 0.5,
-        yaw: 0,
-        elevation: 0,
-        approach: 0.1,
-        speed: 0.2,
-        impulse: 0,
-        drift: 0,
-        flash: 0,
-        pointer: 0,
-        size: 2,
-        count: 200,
-      }),
-    ),
-  )
+  await seedSettings(page, {
+    zoom: 0.5,
+    yaw: 0,
+    elevation: 0,
+    approach: 0.1,
+    speed: 0.2,
+    impulse: 0,
+    drift: 0,
+    flash: 0,
+    pointer: 0,
+    size: 2,
+    count: 200,
+  })
   await page.goto('/?debug')
   await expect(page.locator('[data-ready]')).toHaveAttribute('data-ready', 'true')
   const { width, height } = page.viewportSize()!
@@ -594,4 +595,60 @@ test('extra taps and charged explosions leave the camera alone @mobile', async (
   }
   await page.clock.fastForward(1)
   await expect(page.locator('[data-ready]')).toHaveAttribute('data-returning', 'true')
+})
+
+test('each settings category exposes its tuning ranges and defaults @mobile', async ({ page }) => {
+  await page.goto('/?debug&backend=webgl2')
+  await expect(page.locator('[data-ready]')).toHaveAttribute('data-ready', 'true')
+  const panel = page.getByRole('region', { name: 'Scene settings' })
+  const categories = panel.getByRole('group', { name: 'Settings category' })
+  for (const group of groups) {
+    await categories.getByRole('button', { name: group, exact: true }).click()
+    const actual = await panel.getByRole('spinbutton').evaluateAll(inputs =>
+      inputs.map(node => {
+        const input = node as HTMLInputElement
+        return {
+          label: input.getAttribute('aria-label'),
+          value: input.valueAsNumber,
+          min: Number(input.min),
+          max: Number(input.max),
+          step: Number(input.step),
+        }
+      }),
+    )
+    const expected = keys
+      .filter(key => parameters[key].group === group && key !== 'playDepth')
+      .map(key => {
+        const { title, value, min, max, step } = parameters[key]
+        return { label: title + ' value', value, min, max, step }
+      })
+    expect(actual).toEqual(expected)
+  }
+})
+
+test('keyboard zoom and reset follow the configured camera controls at rest and in play', async ({ page }) => {
+  await page.goto('/?debug&backend=webgl2')
+  await expect(page.locator('[data-ready]')).toHaveAttribute('data-ready', 'true')
+  const panel = page.getByRole('region', { name: 'Scene settings' })
+  await panel.getByLabel('Hold open').check()
+  const yaw = panel.getByRole('slider', { name: 'Azimuth (°)' })
+  const zoom = panel.getByLabel('Live zoom')
+  await yaw.press('ArrowRight')
+  await expect(yaw).toHaveValue('0.1')
+  await page.keyboard.press('Shift+R')
+  await expect(yaw).toHaveValue('0')
+  await panel.getByRole('spinbutton', { name: 'Key zoom factor value' }).fill('1.5')
+  await panel.getByRole('button', { name: 'Timing' }).click()
+  await panel.getByRole('spinbutton', { name: 'Reset view (s) value' }).fill('0')
+  await panel.getByRole('button', { name: 'Camera', exact: true }).click()
+  await panel.getByRole('button', { name: 'Burst' }).click()
+  await expect(zoom).toHaveText('1.00×')
+  await page.keyboard.press('+')
+  await expect(zoom).toHaveText('1.50×')
+  await page.keyboard.press('0')
+  await expect(zoom).toHaveText('1.00×')
+  await panel.getByRole('button', { name: 'Front', exact: true }).click()
+  await expect(panel.getByRole('button', { name: 'Reset view' })).toBeDisabled()
+  await expect(yaw).toBeEnabled()
+  await expect(yaw).toHaveValue('0')
 })

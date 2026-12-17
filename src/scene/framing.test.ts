@@ -99,3 +99,15 @@ it('keeps a background tap near the top of the window in view through the first 
   expect(screen.x).toBeCloseTo(tap.x)
   expect(screen.y).toBeCloseTo(tap.y)
 })
+
+it('resets across the azimuth seam along the shorter arc', () => {
+  const { camera, framing } = setup()
+  framing.move(false, 0)
+  framing.adjust('azimuth', 179)
+  // At 20% of the duration the cubic approach has covered nearly half the arc.
+  framing.move(false, 1000, 0)
+  framing.update(200)
+  expect(camera.position.x).toBeLessThan(0)
+  framing.update(1000)
+  expect((Math.atan2(camera.position.x, camera.position.z) * 180) / Math.PI).toBeCloseTo(-12)
+})
