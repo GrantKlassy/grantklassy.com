@@ -280,7 +280,7 @@ test('debug settings update the same scene, persist on request and export as JSO
   await expect(panel).toContainText('Copied all settings')
   const json = await page.evaluate(() => navigator.clipboard.readText())
   expect(JSON.parse(json)).toMatchObject({
-    frontWidth: 230, gravity: -8.5, frontDepth: 0.1, playDepth: 1.5, idle: 5, duration: 1,
+    frontWidth: 230, gravity: -8.5, frontDepth: 0.001, playDepth: 1.5, idle: 5, duration: 1,
   })
   await panel.getByRole('button', { name: 'Save locally' }).click()
   await page.reload()
@@ -288,7 +288,7 @@ test('debug settings update the same scene, persist on request and export as JSO
   await expect.poll(async () => (await ink(page)).width).toBeGreaterThan(225)
   await page.keyboard.press('d')
   await panel.getByText('Physics', { exact: true }).click()
-  await expect(depth).toHaveValue('0.1')
+  await expect(depth).toHaveValue('0.001')
   await panel.getByRole('button', { name: 'Burst' }).click()
   await expect(depth).toHaveValue('1.5')
   await panel.getByRole('button', { name: 'Defaults' }).click()
@@ -296,7 +296,7 @@ test('debug settings update the same scene, persist on request and export as JSO
   await expect(gravity).toHaveValue('0')
   await panel.getByRole('button', { name: 'Front', exact: true }).click()
   await expect(root).toHaveAttribute('data-returning', 'false')
-  await expect(depth).toHaveValue('0.1')
+  await expect(depth).toHaveValue('0.001')
   await panel.getByRole('button', { name: 'Camera', exact: true }).click()
   await expect(width).toHaveValue('160')
 })

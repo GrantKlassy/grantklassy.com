@@ -28,13 +28,12 @@ export function makeBurst() {
   function spawn(at: Vector3, power: number, amount: number, impact = false) {
     for (let i = 0; i < Math.min(capacity, amount); i++) {
       const bit = particles[next++ % capacity]!
-      const angle = Math.random() * Math.PI * 2
-      const speed = (3 + Math.random() * 10) * Math.sqrt(power)
+      // Keep the projected spread close to the original front view as sparks travel in 3D.
+      const speed = (4 + Math.random() * 13) * Math.sqrt(power)
       bit.age = 0
       bit.life = (0.55 + Math.random() * 0.6) * (impact ? 0.32 : 1)
       bit.start.copy(at)
-      bit.velocity.set(Math.cos(angle) * 1.2, Math.sin(angle) + 0.38, Math.random() - 0.45)
-        .multiplyScalar(speed)
+      bit.velocity.randomDirection().multiplyScalar(speed)
       bit.size = (0.09 + Math.random() * 0.11) * (impact ? 0.6 : 1)
       bit.hue = Math.random() - 0.5
     }
