@@ -15,6 +15,7 @@ const origin = new Vector3()
 export function buildStudio(word: Word, canvas: HTMLCanvasElement, camera: PerspectiveCamera,
   orbit: Orbit, wake: () => void) {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
+  const theme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!
   const group = new Group()
   const { light, metal, backdrop, pool, shadow } = makeLight()
   const quad = new PlaneGeometry(2, 2)
@@ -178,6 +179,15 @@ export function buildStudio(word: Word, canvas: HTMLCanvasElement, camera: Persp
     wake()
   }
 
+  // Safari extends the page background behind its bars. Follow the top and
+  // bottom of the canvas gradient without flashing the bars on every hit.
+  function setPageBackground(reveal: number) {
+    const channel = (dark: number) => Math.round(MathUtils.lerp(255, dark, reveal))
+    const color = `rgb(${channel(6)}, ${channel(7)}, ${channel(12)})`
+    document.documentElement.style.backgroundColor = color
+    theme.content = color
+  }
+
   function frame(delta: number) {
     if (!simulation) return false
     const { physics, input } = simulation
@@ -186,7 +196,10 @@ export function buildStudio(word: Word, canvas: HTMLCanvasElement, camera: Persp
     const dt = Math.min(delta, 0.052) * cfg.speed
     time += dt
     framing.update()
-    light.reveal.value = framing.light
+    if (light.reveal.value !== framing.light) {
+      light.reveal.value = framing.light
+      setPageBackground(framing.light)
+    }
     walls.visible = state.showBounds
     if (state.returning) physics.returnStep(framing.progress)
     if (state.returning && framing.progress === 1) {
@@ -242,6 +255,7 @@ export function buildStudio(word: Word, canvas: HTMLCanvasElement, camera: Persp
   }
 
   return { group, command, adjustCamera, size, frame, connect, dispose() {
+    setPageBackground(0)
     unsubscribe()
     stopDebug()
     simulation?.input.dispose()

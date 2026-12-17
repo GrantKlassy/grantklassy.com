@@ -11,6 +11,15 @@ async function frame(page: Page) {
   return sharp(await page.screenshot()).removeAlpha().raw().toBuffer()
 }
 
+// The browser bars are outside Playwright screenshots. Check the layers
+// Safari can sample behind the canvas, as well as the browser theme hint.
+async function expectPageBackground(page: Page, color: string) {
+  for (const selector of ['html', 'body', '#root']) {
+    await expect(page.locator(selector)).toHaveCSS('background-color', color)
+  }
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', color)
+}
+
 async function ink(page: Page) {
   // Measure dark letters at rest and bright letters against the burst background.
   const { width, height } = page.viewportSize()!
@@ -37,6 +46,8 @@ test('one visible canvas renders the front view, the playground and the return @
   await page.goto('/')
   const root = page.locator('[data-ready]')
   await expect(root).toHaveAttribute('data-ready', 'true')
+  await expect(page.locator('meta[name="viewport"]')).toHaveAttribute('content', /viewport-fit=cover/)
+  await expectPageBackground(page, 'rgb(255, 255, 255)')
   const canvas = page.locator('canvas')
   await expect(canvas).toBeVisible()
   const initialCanvas = await canvas.elementHandle()
@@ -63,6 +74,7 @@ test('one visible canvas renders the front view, the playground and the return @
   if (!isMobile) await expect(root).toHaveAttribute('data-backend', 'WebGPU')
   await expect.poll(async () => (await ink(page)).width).toBeGreaterThan(width * 0.52)
   await expect.poll(async () => (await frame(page))[0]).toBeLessThan(45)
+  await expectPageBackground(page, 'rgb(6, 7, 12)')
   const toggle = page.getByRole('button', { name: 'Debug settings' })
   await expect(page.getByRole('button')).toHaveCount(1)
   await expect(page.getByRole('slider')).toHaveCount(0)
@@ -90,6 +102,7 @@ test('one visible canvas renders the front view, the playground and the return @
   await panel.getByRole('button', { name: 'Front', exact: true }).click()
   await panel.getByRole('button', { name: 'Close settings' }).click()
   await expect(toggle).toHaveCount(0)
+  await expectPageBackground(page, 'rgb(255, 255, 255)')
   await expect(canvas).toBeVisible()
   expect(await initialCanvas!.evaluate(el => el === document.querySelector('canvas'))).toBe(true)
   await expect.poll(async () => (await frame(page)).equals(reference)).toBe(true)
@@ -130,6 +143,7 @@ test('five seconds without clicking start a one-second return even with pointer 
   await expect(root).toHaveAttribute('data-returning', 'true')
   await expect(canvas).toBeVisible()
   await page.clock.fastForward(500)
+  await expectPageBackground(page, 'rgb(131, 131, 134)')
   const halfway = await ink(page)
   expect(halfway.width).toBeGreaterThan(180)
   expect(halfway.width).toBeLessThan(page.viewportSize()!.width * 0.89)
@@ -137,6 +151,7 @@ test('five seconds without clicking start a one-second return even with pointer 
   await expect(root).toHaveAttribute('data-returning', 'true')
   await page.clock.fastForward(17)
   await expect(root).toHaveAttribute('data-returning', 'false')
+  await expectPageBackground(page, 'rgb(255, 255, 255)')
   await expect(page.getByRole('button', { name: 'Debug settings' })).toHaveCount(0)
   await expect(canvas).toBeVisible()
   expect((await frame(page)).equals(reference)).toBe(true)
