@@ -1,5 +1,11 @@
 import {
-  Color, InstancedMesh, MeshBasicNodeMaterial, Object3D, PlaneGeometry, Vector3, type Quaternion,
+  Color,
+  InstancedMesh,
+  MeshBasicNodeMaterial,
+  Object3D,
+  PlaneGeometry,
+  Vector3,
+  type Quaternion,
 } from 'three/webgpu'
 import { dot, floor, smoothstep, uv } from 'three/tsl'
 import { parameters, settings } from '../tuning'
@@ -21,7 +27,12 @@ export function makeBurst() {
   const tint = new Color()
   mesh.setColorAt(0, tint)
   const particles = Array.from({ length: capacity }, () => ({
-    start: new Vector3(), velocity: new Vector3(), age: Infinity, life: 1, size: 0, hue: 0,
+    start: new Vector3(),
+    velocity: new Vector3(),
+    age: Infinity,
+    life: 1,
+    size: 0,
+    hue: 0,
   }))
   let next = 0
 
@@ -75,7 +86,10 @@ export function makeBurst() {
     return mesh.count > 0
   }
 
-  return { mesh, spawn, update,
+  return {
+    mesh,
+    spawn,
+    update,
     clear() {
       mesh.count = 0
       for (const p of particles) p.age = Infinity

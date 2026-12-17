@@ -3,12 +3,16 @@ import sharp from 'sharp'
 
 // Picking a specific letter requires a stationary target in the gesture tests.
 async function keepLettersStill(page: Page) {
-  await page.addInitScript(() => localStorage.setItem('grantklassy.tuning.v1',
-    JSON.stringify({ impulse: 0, drift: 0, count: 0 })))
+  await page.addInitScript(() =>
+    localStorage.setItem('grantklassy.tuning.v1', JSON.stringify({ impulse: 0, drift: 0, count: 0 })),
+  )
 }
 
 async function frame(page: Page) {
-  return sharp(await page.screenshot()).removeAlpha().raw().toBuffer()
+  return sharp(await page.screenshot())
+    .removeAlpha()
+    .raw()
+    .toBuffer()
 }
 
 // The browser bars are outside Playwright screenshots. Check the layers
@@ -24,7 +28,10 @@ async function expectMobileEdges(page: Page) {
   const { width, height } = page.viewportSize()!
   const x = Math.floor(width / 2)
   const pixels = await frame(page)
-  for (const [side, y] of [['top', 4], ['bottom', height - 4]] as const) {
+  for (const [side, y] of [
+    ['top', 4],
+    ['bottom', height - 4],
+  ] as const) {
     const edge = page.locator('.browser-edge.' + side)
     await expect(edge).toHaveCSS('position', 'fixed')
     await expect(edge).toHaveCSS('background-color', 'rgb(6, 7, 12)')
@@ -35,16 +42,25 @@ async function expectMobileEdges(page: Page) {
     expect(box.y + box.height).toBeGreaterThan(y)
     const offset = 3 * (y * width + x)
     expect([...pixels.subarray(offset, offset + 3)]).toEqual([6, 7, 12])
-    expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName, [x, y] as const)).toBe('CANVAS')
+    expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName, [x, y] as const)).toBe(
+      'CANVAS',
+    )
   }
 }
 
 async function ink(page: Page) {
   // Measure dark letters at rest and bright letters against the burst background.
   const { width, height } = page.viewportSize()!
-  const pixels = await sharp(await page.screenshot()).resize(width, height).removeAlpha().raw().toBuffer()
+  const pixels = await sharp(await page.screenshot())
+    .resize(width, height)
+    .removeAlpha()
+    .raw()
+    .toBuffer()
   const darkBackdrop = Math.min(pixels[0]!, pixels[(width - 1) * 3]!) < 96
-  let area = 0, left = width, right = 0, top = height
+  let area = 0,
+    left = width,
+    right = 0,
+    top = height
   for (let y = 0; y < height * 0.76; y++) {
     for (let x = 0; x < width; x++) {
       const red = pixels[(width * y + x) * 3]!
@@ -59,7 +75,10 @@ async function ink(page: Page) {
   return { area, top, width: right - left }
 }
 
-test('one visible canvas renders the front view, the playground and the return @mobile', async ({ page, isMobile }) => {
+test('one visible canvas renders the front view, the playground and the return @mobile', async ({
+  page,
+  isMobile,
+}) => {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   await page.goto('/')
@@ -74,12 +93,14 @@ test('one visible canvas renders the front view, the playground and the return @
   await expect.poll(async () => (await ink(page)).width).toBeGreaterThan(155)
   const reference = await frame(page)
   const { width, height } = page.viewportSize()!
-  let inkPixels = 0, outside = 0, color = 0
+  let inkPixels = 0,
+    outside = 0,
+    color = 0
   for (let i = 0; i < reference.length; i += 3) {
     if (reference[i] !== reference[i + 1] || reference[i] !== reference[i + 2]) color++
     if (reference[i] === 255) continue
-    if (Math.abs((i / 3) % width - width / 2) > 81 ||
-      Math.abs(Math.floor(i / 3 / width) - height / 2) > 15) outside++
+    if (Math.abs(((i / 3) % width) - width / 2) > 81 || Math.abs(Math.floor(i / 3 / width) - height / 2) > 15)
+      outside++
     if (reference[i]! < 96) inkPixels++
   }
   expect(inkPixels).toBeGreaterThan(750)
@@ -130,14 +151,17 @@ test('one visible canvas renders the front view, the playground and the return @
   expect(errors).toEqual([])
 })
 
-test('three seconds without clicking start a one-second return even with pointer movement @mobile', async ({ page, isMobile }) => {
+test('three seconds without clicking start a one-second return even with pointer movement @mobile', async ({
+  page,
+  isMobile,
+}) => {
   await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
   await expect(page.locator('[data-ready]')).toHaveAttribute('data-ready', 'true')
   const reference = await frame(page)
   const canvas = page.locator('canvas')
-  const tap = () => isMobile ? page.touchscreen.tap(55, 143) : page.mouse.click(55, 143)
+  const tap = () => (isMobile ? page.touchscreen.tap(55, 143) : page.mouse.click(55, 143))
   await page.clock.pauseAt(new Date('2026-01-01T12:01:00Z'))
   await tap()
   await expect(canvas).toBeVisible()
@@ -233,7 +257,9 @@ test('WebGL2 supports throwing, orbit, zoom, charge and reset', async ({ page })
   expect(errors).toEqual([])
 })
 
-test('early taps wait for the model, with reduced motion and recovery from load failure @mobile', async ({ page }) => {
+test('early taps wait for the model, with reduced motion and recovery from load failure @mobile', async ({
+  page,
+}) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.route('**/letters.glb', route => route.abort())
   await page.goto('/?backend=webgl2')
@@ -246,7 +272,11 @@ test('early taps wait for the model, with reduced motion and recovery from load 
 })
 
 test('two fingers can transition from a letter to pinch zoom without a blast', async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 400, height: 800 }, isMobile: true, hasTouch: true })
+  const context = await browser.newContext({
+    viewport: { width: 400, height: 800 },
+    isMobile: true,
+    hasTouch: true,
+  })
   try {
     const page = await context.newPage()
     const session = await context.newCDPSession(page)
@@ -259,7 +289,10 @@ test('two fingers can transition from a letter to pinch zoom without a blast', a
     await expect(page.getByRole('button', { name: 'Debug settings' })).toBeVisible()
     await expect.poll(async () => (await ink(page)).width).toBeGreaterThan(290)
     const start = (await ink(page)).area
-    const fingers = (gap: number) => [{ id: 1, x: 198 - gap, y: 394 }, { id: 2, x: 270 + gap, y: 394 }]
+    const fingers = (gap: number) => [
+      { id: 1, x: 198 - gap, y: 394 },
+      { id: 2, x: 270 + gap, y: 394 },
+    ]
     await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers(0) })
     for (const gap of [4, 10, 16, 24]) {
       await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: fingers(gap) })
@@ -274,7 +307,9 @@ test('two fingers can transition from a letter to pinch zoom without a blast', a
 
 test('the real word is visible before physics loads and an early tap uses that same canvas', async ({ page }) => {
   let allowPhysics!: () => void
-  const loading = new Promise<void>(resolve => { allowPhysics = resolve })
+  const loading = new Promise<void>(resolve => {
+    allowPhysics = resolve
+  })
   await page.route('**/rapier-*.js', async route => {
     await loading
     await route.continue()
@@ -321,7 +356,12 @@ test('debug settings update the same scene, persist on request and export as JSO
   await expect(panel).toContainText('Copied all settings')
   const json = await page.evaluate(() => navigator.clipboard.readText())
   expect(JSON.parse(json)).toMatchObject({
-    frontWidth: 230, gravity: -8.5, frontDepth: 0.001, playDepth: 1.5, idle: 3, duration: 1,
+    frontWidth: 230,
+    gravity: -8.5,
+    frontDepth: 0.001,
+    playDepth: 1.5,
+    idle: 3,
+    duration: 1,
   })
   await panel.getByRole('button', { name: 'Save locally' }).click()
   await page.reload()
@@ -441,24 +481,43 @@ test('live camera follows orbit, pan, dolly and reset independently of settings'
   await expect(target).toHaveText('0.00  0.00  0.00')
 })
 
-test('the collision outline follows the viewport and taps still spark near the edge @mobile', async ({ page, isMobile }) => {
-  await page.addInitScript(() => localStorage.setItem('grantklassy.tuning.v1', JSON.stringify({
-    zoom: 0.5, yaw: 0, elevation: 0, approach: 0.1, speed: 0.2,
-    impulse: 0, drift: 0, flash: 0, pointer: 0, size: 2, count: 200,
-  })))
+test('the collision outline follows the viewport and taps still spark near the edge @mobile', async ({
+  page,
+  isMobile,
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'grantklassy.tuning.v1',
+      JSON.stringify({
+        zoom: 0.5,
+        yaw: 0,
+        elevation: 0,
+        approach: 0.1,
+        speed: 0.2,
+        impulse: 0,
+        drift: 0,
+        flash: 0,
+        pointer: 0,
+        size: 2,
+        count: 200,
+      }),
+    ),
+  )
   await page.goto('/?debug')
   await expect(page.locator('[data-ready]')).toHaveAttribute('data-ready', 'true')
   const { width, height } = page.viewportSize()!
-  const tap = (x: number) => isMobile
-    ? page.touchscreen.tap(width * x, height / 2)
-    : page.mouse.click(width * x, height / 2)
+  const tap = (x: number) =>
+    isMobile ? page.touchscreen.tap(width * x, height / 2) : page.mouse.click(width * x, height / 2)
   const measure = async () => {
     const pixels = await frame(page)
-    let wall = 0, sparks = 0
+    let wall = 0,
+      sparks = 0
     for (let y = Math.floor(height / 2 - width * 0.05); y < height / 2 + width * 0.05; y++) {
       for (let x = 0; x < width * 0.22; x++) {
         const i = (y * width + x) * 3
-        const r = pixels[i]!, g = pixels[i + 1]!, b = pixels[i + 2]!
+        const r = pixels[i]!,
+          g = pixels[i + 1]!,
+          b = pixels[i + 2]!
         if (x < 2 && g - r > 35 && b > g) wall++
         if (x > 2 && x < width * 0.16 && Math.max(r, g, b) > 115) sparks++
       }
@@ -503,7 +562,7 @@ test('extra taps and charged explosions leave the camera alone @mobile', async (
   const camera = page.getByRole('group', { name: 'Live camera' })
   const distance = camera.getByRole('slider', { name: 'Distance' })
   const zoom = camera.getByLabel('Live zoom')
-  const tap = () => isMobile ? page.touchscreen.tap(95, 480) : page.mouse.click(95, 480)
+  const tap = () => (isMobile ? page.touchscreen.tap(95, 480) : page.mouse.click(95, 480))
   await page.clock.pauseAt(new Date('2026-01-01T12:01:00Z'))
   await tap()
   await page.clock.fastForward(200)

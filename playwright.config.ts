@@ -13,16 +13,23 @@ export default defineConfig({
     {
       name: 'chromium',
       use: {
-        browserName: 'chromium', viewport: { width: 1080, height: 720 },
+        browserName: 'chromium',
+        viewport: { width: 1080, height: 720 },
         launchOptions: {
           // Exercise actual WebGPU pipelines on GPU-less CI runners with SwiftShader.
-          args: ['--enable-unsafe-webgpu', '--enable-unsafe-swiftshader', '--use-angle=swiftshader',
-            '--enable-features=Vulkan', '--use-vulkan=swiftshader'],
+          args: [
+            '--enable-unsafe-webgpu',
+            '--enable-unsafe-swiftshader',
+            '--use-angle=swiftshader',
+            '--enable-features=Vulkan',
+            '--use-vulkan=swiftshader',
+          ],
         },
       },
     },
     {
-      name: 'mobile-webkit', grep: /@mobile/,
+      name: 'mobile-webkit',
+      grep: /@mobile/,
       use: { browserName: 'webkit', isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } },
     },
   ],

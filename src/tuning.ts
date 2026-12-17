@@ -87,7 +87,9 @@ function load() {
       const value = saved[key]
       if (Number.isFinite(value) && value >= min && value <= max) result[key] = normalize(key, value)
     }
-  } catch { /* Storage may be disabled. */ }
+  } catch {
+    /* Storage may be disabled. */
+  }
   return result
 }
 
@@ -100,5 +102,7 @@ export function saveSettings() {
   try {
     localStorage.setItem(storageKey, JSON.stringify(settings()))
     return true
-  } catch { return false }
+  } catch {
+    return false
+  }
 }

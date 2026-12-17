@@ -40,11 +40,16 @@ function expectHome(sim: Letters) {
   }
 }
 
-beforeAll(async () => { await prepare() })
+beforeAll(async () => {
+  await prepare()
+})
 
 describe('letter physics', () => {
   it.each([
-    ['x', 1, 2], ['x', -1, -2], ['y', 1, -2], ['y', -1, 2],
+    ['x', 1, 2],
+    ['x', -1, -2],
+    ['y', 1, -2],
+    ['y', -1, 2],
   ] as const)('rebounds at the projected %s edge (sign %i, depth offset %i)', (axis, sign, depth) => {
     const camera = view()
     const focus = new Vector3(2, 3, -1)
@@ -72,7 +77,9 @@ describe('letter physics', () => {
       expect(peak).toBeGreaterThan(0.975)
       expect(peak).toBeLessThan(1.025)
       expect(direction.dot(letter.body.linvel())).toBeLessThan(0)
-    } finally { sim.dispose() }
+    } finally {
+      sim.dispose()
+    }
   })
 
   it('gives a grabbed letter more room on zoom out and fits both poses after a sudden view change', () => {
@@ -104,7 +111,9 @@ describe('letter physics', () => {
       expect(screen.containsBox(projectedHull(camera, letter))).toBe(true)
       expect(screen.containsBox(projectedHull(camera, letter, true))).toBe(true)
       expect(letter.body.linvel()).toEqual(velocity)
-    } finally { sim.dispose() }
+    } finally {
+      sim.dispose()
+    }
   })
 
   it('tracks the visible top edge when a phone rotates during a drag', () => {
@@ -112,20 +121,25 @@ describe('letter physics', () => {
     const sim = createLetters([{ home: center, hull }], () => {}, camera, center)
     try {
       sim.grab(0, new Vector3(0, 100, 0))
-      for (const [width, height] of [[390, 844], [844, 390]] as const) {
+      for (const [width, height] of [
+        [390, 844],
+        [844, 390],
+      ] as const) {
         camera.aspect = width / height
         camera.updateProjectionMatrix()
         for (let i = 0; i < 90; i++) sim.step(stepSeconds, (height - 12) / height)
         const top = projectedHull(camera, sim.letters[0]!).max.y
-        expect((1 - top) * height / 2).toBeCloseTo(6, 0)
+        expect(((1 - top) * height) / 2).toBeCloseTo(6, 0)
       }
-    } finally { sim.dispose() }
+    } finally {
+      sim.dispose()
+    }
   })
 
   it('keeps the corners of fast-spinning letters on screen in a close portrait view', () => {
     const camera = view()
     camera.aspect = 393 / 684
-    camera.fov = 2 * Math.atan(5 / (19 * camera.aspect)) * 180 / Math.PI
+    camera.fov = (2 * Math.atan(5 / (19 * camera.aspect)) * 180) / Math.PI
     camera.updateProjectionMatrix()
     const sim = createLetters(word, () => {}, camera, center)
     try {
@@ -143,7 +157,9 @@ describe('letter physics', () => {
         }
       }
       expect(peak).toBeLessThan(1.005)
-    } finally { sim.dispose() }
+    } finally {
+      sim.dispose()
+    }
   })
 
   it('limits catch-up work and carries fractional time into the next frame', () => {
@@ -183,11 +199,15 @@ describe('letter physics', () => {
       sim.returnStep(0.5)
       for (const [i, l] of sim.letters.entries()) {
         expect(l.position).toEqual(poses[i]!.position.clone().lerp(l.home, 0.5))
-        expect(l.rotation.angleTo(poses[i]!.quaternion)).toBeCloseTo(l.rotation.angleTo(l.lastRotation.clone().identity()))
+        expect(l.rotation.angleTo(poses[i]!.quaternion)).toBeCloseTo(
+          l.rotation.angleTo(l.lastRotation.clone().identity()),
+        )
       }
       sim.returnStep(1)
       expectHome(sim)
-    } finally { sim.dispose() }
+    } finally {
+      sim.dispose()
+    }
   })
 
   it('uses zero gravity by default and accepts live gravity and depth edits', () => {
@@ -202,6 +222,8 @@ describe('letter physics', () => {
       expect(sim.letters[0]!.position.y).toBeLessThan(-0.1)
       const z = sim.letters[0]!.collider.vertices().filter((_, i) => i % 3 === 2)
       expect(Math.max(...z)).toBeCloseTo(0.5)
-    } finally { sim.dispose() }
+    } finally {
+      sim.dispose()
+    }
   })
 })

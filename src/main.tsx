@@ -27,11 +27,16 @@ function returnToFront() {
 }
 
 root.onclick = null
-root.addEventListener('click', event => {
-  // Once active, the canvas already handles taps on pointerup.
-  if (studio().active || !(event.target instanceof Element) || event.target.closest('section, button, .error')) return
-  burst({ clientX: event.clientX, clientY: event.clientY })
-}, { capture: true })
+root.addEventListener(
+  'click',
+  event => {
+    // Once active, the canvas already handles taps on pointerup.
+    if (studio().active || !(event.target instanceof Element) || event.target.closest('section, button, .error'))
+      return
+    burst({ clientX: event.clientX, clientY: event.clientY })
+  },
+  { capture: true },
+)
 useStudio.subscribe((state, previous) => {
   if (state.active && state.ready && (!previous.active || !previous.ready)) {
     state.command('enter', pendingTap)
@@ -45,14 +50,24 @@ function retry() {
 }
 
 const keys: Record<string, Action> = {
-  ArrowRight: 'right', ArrowLeft: 'left', ArrowUp: 'up', ArrowDown: 'down',
-  '+': 'in', '=': 'in', '-': 'out', '0': 'reset', r: 'reset', ' ': 'blast',
+  ArrowRight: 'right',
+  ArrowLeft: 'left',
+  ArrowUp: 'up',
+  ArrowDown: 'down',
+  '+': 'in',
+  '=': 'in',
+  '-': 'out',
+  '0': 'reset',
+  r: 'reset',
+  ' ': 'blast',
 }
 window.addEventListener('keydown', e => {
   if (e.altKey || e.ctrlKey || e.metaKey || e.repeat) return
   if (studio().failed) return
-  if (e.target instanceof HTMLTextAreaElement ||
-      (e.target instanceof HTMLInputElement && e.target.type === 'number')) {
+  if (
+    e.target instanceof HTMLTextAreaElement ||
+    (e.target instanceof HTMLInputElement && e.target.type === 'number')
+  ) {
     if (e.key === 'Escape') e.target.blur()
     return
   }
@@ -60,24 +75,36 @@ window.addEventListener('keydown', e => {
     change({ debug: !studio().debug })
     return
   }
-  if (e.target instanceof HTMLElement && e.target.closest('button, input') &&
-    (e.key === ' ' || e.key === 'Enter')) return
+  if (e.target instanceof HTMLElement && e.target.closest('button, input') && (e.key === ' ' || e.key === 'Enter'))
+    return
   if (e.target instanceof HTMLInputElement && e.key.startsWith('Arrow')) return
   if (!studio().active) {
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); burst() }
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      burst()
+    }
     return
   }
   if (e.key === 'Escape') return returnToFront()
   if (!studio().ready) return
   const action = keys[e.key]
-  if (action) { e.preventDefault(); studio().command(action) }
+  if (action) {
+    e.preventDefault()
+    studio().command(action)
+  }
 })
 
 class Boundary extends Component<{ children: ReactNode }> {
   state = { error: false }
-  static getDerivedStateFromError() { return { error: true } }
-  componentDidCatch() { change({ failed: true, ready: false }) }
-  render() { return this.state.error ? null : this.props.children }
+  static getDerivedStateFromError() {
+    return { error: true }
+  }
+  componentDidCatch() {
+    change({ failed: true, ready: false })
+  }
+  render() {
+    return this.state.error ? null : this.props.children
+  }
 }
 
 function App() {
@@ -88,15 +115,28 @@ function App() {
     if (active && ready && !pinned) return watchIdle(returnToFront, idle * 1000)
   }, [active, ready, pinned, idle])
 
-  return <div style={{ height: '100%' }} data-backend={backend} data-ready={ready}
-    data-active={active} data-returning={returning}>
-    {failed ? <div className="error" role="alert">
-      <p>Couldn’t start the 3D scene.</p>
-      <button onClick={retry}>Retry with WebGL2</button>
-    </div> : <Boundary><Viewport /></Boundary>}
-    {showBounds && !failed && <div className="wall-outline" aria-hidden="true" />}
-    {debug && !failed && <Debug burst={burst} front={returnToFront} />}
-    {(active || returning) && ready && <DebugButton />}
-  </div>
+  return (
+    <div
+      style={{ height: '100%' }}
+      data-backend={backend}
+      data-ready={ready}
+      data-active={active}
+      data-returning={returning}
+    >
+      {failed ? (
+        <div className="error" role="alert">
+          <p>Couldn’t start the 3D scene.</p>
+          <button onClick={retry}>Retry with WebGL2</button>
+        </div>
+      ) : (
+        <Boundary>
+          <Viewport />
+        </Boundary>
+      )}
+      {showBounds && !failed && <div className="wall-outline" aria-hidden="true" />}
+      {debug && !failed && <Debug burst={burst} front={returnToFront} />}
+      {(active || returning) && ready && <DebugButton />}
+    </div>
+  )
 }
 createRoot(root).render(<App />)

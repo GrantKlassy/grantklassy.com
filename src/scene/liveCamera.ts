@@ -14,14 +14,23 @@ type View = Record<OrbitValue, number> & {
 // Rendered values have their own store. Moving the camera never writes to the
 // tuning preset or causes the canvas and the other controls to re-render.
 export const useLiveCamera = create<View>(() => ({
-  azimuth: 0, elevation: 0, distance: 0, maxDistance: 46, zoom: 0, position: '', target: '',
+  azimuth: 0,
+  elevation: 0,
+  distance: 0,
+  maxDistance: 46,
+  zoom: 0,
+  position: '',
+  target: '',
 }))
 
 const spherical = new Spherical()
 const offset = new Vector3()
 const xyz = (v: Vector3) => [v.x, v.y, v.z].map(n => n.toFixed(2)).join('  ')
 
-export function publishCamera(camera: PerspectiveCamera, { target, maxDistance }: Pick<Orbit, 'target' | 'maxDistance'>) {
+export function publishCamera(
+  camera: PerspectiveCamera,
+  { target, maxDistance }: Pick<Orbit, 'target' | 'maxDistance'>,
+) {
   spherical.setFromVector3(offset.subVectors(camera.position, target))
   const { perspective, zoom } = settings()
   const distance = spherical.radius
@@ -30,7 +39,7 @@ export function publishCamera(camera: PerspectiveCamera, { target, maxDistance }
     elevation: +(90 - MathUtils.radToDeg(spherical.phi)).toFixed(1),
     distance: +distance.toFixed(2),
     maxDistance,
-    zoom: +(zoom * perspective * camera.zoom / distance).toFixed(2),
+    zoom: +((zoom * perspective * camera.zoom) / distance).toFixed(2),
     position: xyz(camera.position),
     target: xyz(target),
   }

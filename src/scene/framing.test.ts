@@ -34,7 +34,11 @@ it('returns from a panned rear view without flying through the letters', () => {
 
 it('keeps the same apparent width in portrait and reverses a return in place', () => {
   const { camera, framing } = setup()
-  for (const [w, h] of [[390, 844], [844, 390], [1920, 1080]] as const) {
+  for (const [w, h] of [
+    [390, 844],
+    [844, 390],
+    [1920, 1080],
+  ] as const) {
     framing.resize(w, h)
     expect(new Vector3(6, 0, 0).project(camera).x * w).toBeCloseTo(160)
     expect(camera.position.z).toBeLessThan(camera.far)
@@ -53,7 +57,10 @@ it('keeps the same apparent width in portrait and reverses a return in place', (
 
 it('frames larger letters on a tall screen while keeping the same resting word', () => {
   const { camera, framing } = setup()
-  for (const [width, height, fraction] of [[393, 684, 0.10], [1280, 720, 0.08]] as const) {
+  for (const [width, height, fraction] of [
+    [393, 684, 0.1],
+    [1280, 720, 0.08],
+  ] as const) {
     framing.resize(width, height)
     framing.move(false, 860, 0)
     framing.update(860)

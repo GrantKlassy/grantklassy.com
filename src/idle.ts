@@ -19,22 +19,34 @@ export function watchIdle(onIdle: () => void, idleMs: number) {
     restart()
   }
 
-  window.addEventListener('pointerdown', event => {
-    held.add(event.pointerId)
-    window.clearTimeout(timer)
-  }, options)
+  window.addEventListener(
+    'pointerdown',
+    event => {
+      held.add(event.pointerId)
+      window.clearTimeout(timer)
+    },
+    options,
+  )
   window.addEventListener('pointerup', release, options)
   window.addEventListener('pointercancel', release, options)
   window.addEventListener('click', restart, options)
-  window.addEventListener('blur', () => {
-    if (!held.size) return
-    held.clear()
-    restart()
-  }, { signal: controller.signal })
+  window.addEventListener(
+    'blur',
+    () => {
+      if (!held.size) return
+      held.clear()
+      restart()
+    },
+    { signal: controller.signal },
+  )
   // Background tabs can have their timers suspended.
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && !held.size && Date.now() >= deadline) onIdle()
-  }, options)
+  document.addEventListener(
+    'visibilitychange',
+    () => {
+      if (!document.hidden && !held.size && Date.now() >= deadline) onIdle()
+    },
+    options,
+  )
   restart()
   return () => {
     controller.abort()

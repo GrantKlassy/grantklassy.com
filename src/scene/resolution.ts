@@ -16,8 +16,12 @@ export function adaptiveScale(limit: number) {
     if (++samples < 30) return
     const average = seconds / samples
     samples = seconds = 0
-    const next = average > 1 / 46 ? Math.max(Math.min(0.7, limit), scale - 0.2)
-      : average < 1 / 57 ? Math.min(limit, scale + 0.1) : scale
-    if (next !== scale) return scale = next
+    const next =
+      average > 1 / 46
+        ? Math.max(Math.min(0.7, limit), scale - 0.2)
+        : average < 1 / 57
+          ? Math.min(limit, scale + 0.1)
+          : scale
+    if (next !== scale) return (scale = next)
   }
 }

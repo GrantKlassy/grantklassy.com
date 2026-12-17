@@ -6,14 +6,22 @@ import { MathUtils, Quaternion, Vector3, type PerspectiveCamera } from 'three'
 export function createWalls(world: RAPIER.World) {
   const axis = new Vector3(0, 0, 1)
   const wall = () => world.createCollider(new RAPIER.ColliderDesc(new RAPIER.HalfSpace(axis)))
-  const left = wall(), right = wall(), bottom = wall(), top = wall(), front = wall(), back = wall()
+  const left = wall(),
+    right = wall(),
+    bottom = wall(),
+    top = wall(),
+    front = wall(),
+    back = wall()
   const eye = new Vector3()
   const orientation = new Quaternion()
   const inverse = new Quaternion()
   const normal = new Vector3()
   const rotation = new Quaternion()
   const point = new Vector3()
-  let slopeX = 0, slopeY = 0, near = 0, far = 0
+  let slopeX = 0,
+    slopeY = 0,
+    near = 0,
+    far = 0
 
   function place(collider: RAPIER.Collider, x: number, y: number, z: number, depth = 0) {
     normal.set(x, y, z).normalize().applyQuaternion(orientation)
@@ -23,7 +31,8 @@ export function createWalls(world: RAPIER.World) {
 
   function update(camera: PerspectiveCamera, focus: Vector3, visibleHeightRatio: number) {
     const projection = camera.projectionMatrix.elements
-    const x = 1 / projection[0], y = visibleHeightRatio / projection[5]
+    const x = 1 / projection[0],
+      y = visibleHeightRatio / projection[5]
     const distance = camera.position.distanceTo(focus)
     // Allow a letter at the long edge to swing into depth during a quarter
     // turn. Keep the near wall away from the lens and leave room behind the
@@ -31,8 +40,15 @@ export function createWalls(world: RAPIER.World) {
     const radius = Math.max(x, y) * distance
     const start = Math.max(camera.near, distance - radius, distance / 2)
     const end = Math.min(camera.far, Math.max(distance + radius, 3 / Math.min(x, y)))
-    if (eye.equals(camera.position) && orientation.equals(camera.quaternion) &&
-      slopeX === x && slopeY === y && near === start && far === end) return false
+    if (
+      eye.equals(camera.position) &&
+      orientation.equals(camera.quaternion) &&
+      slopeX === x &&
+      slopeY === y &&
+      near === start &&
+      far === end
+    )
+      return false
 
     eye.copy(camera.position)
     orientation.copy(camera.quaternion)
@@ -56,8 +72,12 @@ export function createWalls(world: RAPIER.World) {
   function fit(position: Vector3, pose: Quaternion, hull: Float32Array, depth: number) {
     center.subVectors(position, eye).applyQuaternion(inverse)
     rotation.multiplyQuaternions(inverse, pose)
-    let l = -Infinity, r = -Infinity, b = -Infinity, t = -Infinity
-    let closest = -Infinity, furthest = Infinity
+    let l = -Infinity,
+      r = -Infinity,
+      b = -Infinity,
+      t = -Infinity
+    let closest = -Infinity,
+      furthest = Infinity
     for (let i = 0; i < hull.length; i += 3) {
       point.fromArray(hull, i)
       point.z *= depth

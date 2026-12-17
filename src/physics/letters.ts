@@ -4,10 +4,10 @@ import { settings, type Settings } from '../tuning'
 import { fixedStepper, stepSeconds } from './step'
 import { createWalls } from './walls'
 
-export type Glyph = { home: Vector3, hull: Float32Array }
+export type Glyph = { home: Vector3; hull: Float32Array }
 type Impact = (speed: number, position: Vector3) => void
 let init: Promise<void> | undefined
-export const prepare = () => init ??= RAPIER.init()
+export const prepare = () => (init ??= RAPIER.init())
 const identity = new Quaternion()
 const zero = new Vector3()
 
@@ -17,14 +17,22 @@ export function createLetters(glyphs: Glyph[], impact: Impact, camera: Perspecti
   const walls = createWalls(world)
 
   const letters = glyphs.map(({ home, hull }) => {
-    const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic()
-      .setTranslation(home.x, home.y, home.z).setCcdEnabled(true))
+    const body = world.createRigidBody(
+      RAPIER.RigidBodyDesc.dynamic().setTranslation(home.x, home.y, home.z).setCcdEnabled(true),
+    )
     const shape = RAPIER.ColliderDesc.convexHull(hull)
     if (!shape) throw new Error('Invalid letter outline')
     const collider = world.createCollider(shape, body)
     return {
-      body, home, hull, collider, position: home.clone(), previous: home.clone(),
-      rotation: new Quaternion(), lastRotation: new Quaternion(), lastImpact: -1,
+      body,
+      home,
+      hull,
+      collider,
+      position: home.clone(),
+      previous: home.clone(),
+      rotation: new Quaternion(),
+      lastRotation: new Quaternion(),
+      lastImpact: -1,
     }
   })
   let config = settings()
@@ -44,7 +52,7 @@ export function createLetters(glyphs: Glyph[], impact: Impact, camera: Perspecti
       body.setAngularDamping(config.spinDrag)
       if (hullDepth !== config.playDepth) {
         refit = true
-        const points = hull.map((v, index) => index % 3 === 2 ? v * config.playDepth : v)
+        const points = hull.map((v, index) => (index % 3 === 2 ? v * config.playDepth : v))
         collider.setShape(new RAPIER.ConvexPolyhedron(points))
       }
       body.wakeUp()
@@ -66,7 +74,7 @@ export function createLetters(glyphs: Glyph[], impact: Impact, camera: Perspecti
 
   // Freeze the exact interpolated poses seen on the last frame. While returning,
   // the camera's eased progress is the only clock. No collisions or gravity.
-  function assemble(poses: { position: Vector3, quaternion: Quaternion }[]) {
+  function assemble(poses: { position: Vector3; quaternion: Quaternion }[]) {
     moving = false
     refit = true
     held = -1
@@ -106,15 +114,17 @@ export function createLetters(glyphs: Glyph[], impact: Impact, camera: Perspecti
       const sign = Math.sign(delta.x) || 1
       const strength = (0.48 + 0.62 * Math.exp(-delta.length() * 0.38)) * config.impulse
       const rand = () => Math.random() * 2 - 1
-      velocity.set(sign * (2.3 + rand() * 3.4), 2 + rand() * 8, rand() * 8)
-        .multiplyScalar(strength).addScaledVector(delta.normalize(), strength * 2.8)
+      velocity
+        .set(sign * (2.3 + rand() * 3.4), 2 + rand() * 8, rand() * 8)
+        .multiplyScalar(strength)
+        .addScaledVector(delta.normalize(), strength * 2.8)
       spin.set(rand(), rand(), rand()).multiplyScalar(14 * strength)
       l.body.setLinvel(velocity.multiplyScalar(power), true)
       l.body.setAngvel(spin.multiplyScalar(power * config.spin), true)
     }
   }
 
-  function fitLetter(l: typeof letters[number]) {
+  function fitLetter(l: (typeof letters)[number]) {
     if (walls.fit(l.position, l.rotation, l.hull, hullDepth)) l.body.setTranslation(l.position, true)
   }
 
@@ -129,7 +139,8 @@ export function createLetters(glyphs: Glyph[], impact: Impact, camera: Perspecti
         force.subVectors(well, position)
         velocity.copy(body.linvel()).multiplyScalar(0.94)
         spin.set(-force.y, force.x, Math.sin(i + elapsed * 4))
-        velocity.addScaledVector(force, pull * 0.58 * config.pull)
+        velocity
+          .addScaledVector(force, pull * 0.58 * config.pull)
           .addScaledVector(spin, pull * 0.24 * config.swirl)
         body.setLinvel(velocity.clampLength(0, 17), true)
         body.setAngvel(spin.multiplyScalar(pull * 3 * config.swirl), true)
@@ -184,8 +195,15 @@ export function createLetters(glyphs: Glyph[], impact: Impact, camera: Perspecti
   }
 
   return {
-    letters, step, blast, assemble, returnStep, configure,
-    get moving() { return moving },
+    letters,
+    step,
+    blast,
+    assemble,
+    returnStep,
+    configure,
+    get moving() {
+      return moving
+    },
     attract(point: Vector3, amount: number) {
       pull = held < 0 ? amount : 0
       if (!pull) return
@@ -201,8 +219,13 @@ export function createLetters(glyphs: Glyph[], impact: Impact, camera: Perspecti
       if (held < 0) return
       const body = letters[held]!.body
       body.setLinvel(velocity.copy(speed).multiplyScalar(config.throwPower).clampLength(0, 24), true)
-      body.setAngvel(spin.set(speed.y, -speed.x, speed.x * -0.6)
-        .multiplyScalar(config.throwPower).clampLength(0, 16), true)
+      body.setAngvel(
+        spin
+          .set(speed.y, -speed.x, speed.x * -0.6)
+          .multiplyScalar(config.throwPower)
+          .clampLength(0, 16),
+        true,
+      )
       held = -1
     },
     dispose: () => world.free(),

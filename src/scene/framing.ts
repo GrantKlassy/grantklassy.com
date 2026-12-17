@@ -9,8 +9,11 @@ const easeApproach = gsap.parseEase('power2.out')
 
 // The word stays at world scale. Interpolating inverse distance makes its
 // projected width change smoothly even when the two camera radii differ by 20x.
-export function createFraming(camera: PerspectiveCamera,
-  orbit: Pick<Orbit, 'enabled' | 'enableDamping' | 'maxDistance' | 'target' | 'update'>, wordWidth: number) {
+export function createFraming(
+  camera: PerspectiveCamera,
+  orbit: Pick<Orbit, 'enabled' | 'enableDamping' | 'maxDistance' | 'target' | 'update'>,
+  wordWidth: number,
+) {
   const front = new Spherical(19, Math.PI / 2, 0)
   const burst = new Spherical()
   const from = new Spherical()
@@ -73,7 +76,7 @@ export function createFraming(camera: PerspectiveCamera,
     camera.fov = MathUtils.radToDeg(2 * Math.atan(halfHeight / burst.radius))
     // Front width is in CSS pixels, independent of the burst view and DPR.
     const pixels = Math.min(frontWidth, width * 0.85)
-    front.radius = burst.radius * height * wordWidth / (2 * halfHeight * pixels)
+    front.radius = (burst.radius * height * wordWidth) / (2 * halfHeight * pixels)
     // The front pose can be farther away than the old orbit limit. Keep the
     // whole distance range available when changing just one live camera axis.
     orbit.maxDistance = Math.max(46, Math.ceil(front.radius * 1.25))
@@ -83,12 +86,16 @@ export function createFraming(camera: PerspectiveCamera,
   }
 
   return {
-    resize, move,
+    resize,
+    move,
     burstPoint(pointer: Vector2, out: Vector3) {
       const eye = new Vector3().setFromSpherical(burst)
       const basis = new Matrix4().lookAt(eye, new Vector3(), camera.up)
       const halfHeight = burst.radius * Math.tan(MathUtils.degToRad(camera.fov) / 2)
-      return out.set(pointer.x * camera.aspect, pointer.y, 0).multiplyScalar(halfHeight).applyMatrix4(basis)
+      return out
+        .set(pointer.x * camera.aspect, pointer.y, 0)
+        .multiplyScalar(halfHeight)
+        .applyMatrix4(basis)
     },
     adjust(key: OrbitValue, value: number) {
       if (progress < 1) apply(1)
@@ -105,8 +112,12 @@ export function createFraming(camera: PerspectiveCamera,
       orbit.update()
       orbit.enableDamping = true
     },
-    get light() { return light },
-    get progress() { return progress },
+    get light() {
+      return light
+    },
+    get progress() {
+      return progress
+    },
     finishApproach() {
       if (target === burst && progress < 1) apply(1)
     },

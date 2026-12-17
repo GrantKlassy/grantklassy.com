@@ -2,8 +2,7 @@ import { create } from 'zustand'
 import type { OrbitValue } from './scene/liveCamera'
 
 export type Tap = Pick<MouseEvent, 'clientX' | 'clientY'>
-export type Action = 'enter' | 'close' | 'reset' | 'blast' |
-  'left' | 'right' | 'up' | 'down' | 'in' | 'out'
+export type Action = 'enter' | 'close' | 'reset' | 'blast' | 'left' | 'right' | 'up' | 'down' | 'in' | 'out'
 type State = {
   active: boolean
   returning: boolean
@@ -18,8 +17,15 @@ type State = {
   command: (action: Action, tap?: Tap) => void
 }
 export const useStudio = create<State>(() => ({
-  active: false, returning: false, ready: false, failed: false, showBounds: false,
-  debug: new URLSearchParams(location.search).has('debug'), pin: false, command() {}, adjustCamera() {},
+  active: false,
+  returning: false,
+  ready: false,
+  failed: false,
+  showBounds: false,
+  debug: new URLSearchParams(location.search).has('debug'),
+  pin: false,
+  command() {},
+  adjustCamera() {},
 }))
 export const change = useStudio.setState
 export const studio = useStudio.getState

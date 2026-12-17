@@ -4,19 +4,19 @@ The word is a single 3D scene from the first frame. A front-facing perspective c
 
 ## Controls
 
-| Action | Pointer or touch | Keyboard |
-| --- | --- | --- |
-| Trigger the first burst | Click or tap anywhere | Enter or Space |
-| Orbit | Drag the background | Arrow keys |
-| Pan | Right-drag, Shift-drag or move two fingers | |
-| Zoom | Scroll or pinch | + or − |
-| Throw | Drag a letter and release | |
-| Scatter | Click or tap the scene | Space |
-| Charge | Hold still to pull letters in, then release | |
-| Recenter the camera | Debug settings → Camera → Reset view | 0 or R |
-| Change simulation speed | Debug settings → Timing → Simulation speed | Focus the slider and use the arrow keys |
-| Toggle scene settings | Sliders button at the bottom | D |
-| Return to the front view | Debug settings → Front | Escape |
+| Action                   | Pointer or touch                            | Keyboard                                |
+| ------------------------ | ------------------------------------------- | --------------------------------------- |
+| Trigger the first burst  | Click or tap anywhere                       | Enter or Space                          |
+| Orbit                    | Drag the background                         | Arrow keys                              |
+| Pan                      | Right-drag, Shift-drag or move two fingers  |                                         |
+| Zoom                     | Scroll or pinch                             | + or −                                  |
+| Throw                    | Drag a letter and release                   |                                         |
+| Scatter                  | Click or tap the scene                      | Space                                   |
+| Charge                   | Hold still to pull letters in, then release |                                         |
+| Recenter the camera      | Debug settings → Camera → Reset view        | 0 or R                                  |
+| Change simulation speed  | Debug settings → Timing → Simulation speed  | Focus the slider and use the arrow keys |
+| Toggle scene settings    | Sliders button at the bottom                | D                                       |
+| Return to the front view | Debug settings → Front                      | Escape                                  |
 
 Letters bounce off all four edges of the window. Zoom out to give them more room. The walls follow the camera as you orbit, pan or resize the window. If an edge moves past a letter, the letter moves back into view and keeps its velocity. You can click or hold anywhere in the scene to create an explosion.
 

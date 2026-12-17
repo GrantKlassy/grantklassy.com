@@ -9,7 +9,9 @@ export async function createRenderer({ canvas }: { canvas: EventTarget }) {
   if (!(canvas instanceof HTMLCanvasElement)) throw new Error('Expected a browser canvas')
   ColorManagement.enabled = true
   const renderer = new WebGPURenderer({
-    canvas, alpha: false, antialias: true,
+    canvas,
+    alpha: false,
+    antialias: true,
     forceWebGL: studio().forceWebGL || preferWebGL(location.search, window.isSecureContext, !!navigator.gpu),
   })
   // init() negotiates a device and handles adapter/device failure via Three's

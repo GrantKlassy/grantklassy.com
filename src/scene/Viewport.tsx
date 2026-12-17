@@ -32,27 +32,31 @@ function World() {
     if (!(camera instanceof PerspectiveCamera)) throw new Error('Expected a perspective camera')
     renderer.onDeviceLost = info => fail(new Error(info.message))
     renderer.onError = fail
-    loadWord().then(async word => {
-      if (gone) {
-        for (const letter of word) letter.geometry.dispose()
-        return
-      }
-      const view = buildStudio(word, canvas, camera, orbit.current!, invalidate)
-      const { width, height } = get().size
-      view.size(width, height)
-      scene.add(view.group)
-      content.current = view
-      invalidate()
+    loadWord()
+      .then(async word => {
+        if (gone) {
+          for (const letter of word) letter.geometry.dispose()
+          return
+        }
+        const view = buildStudio(word, canvas, camera, orbit.current!, invalidate)
+        const { width, height } = get().size
+        view.size(width, height)
+        scene.add(view.group)
+        content.current = view
+        invalidate()
 
-      // Render the actual word while the larger physics bundle loads. A tap
-      // during startup is remembered and starts the camera as soon as it's ready.
-      const physics = await import('../physics/letters')
-      await physics.prepare()
-      if (gone) return
-      view.connect(physics.createLetters)
-      change({ command: view.command, adjustCamera: view.adjustCamera, ready: true })
-      invalidate()
-    }).catch(error => { if (!gone) fail(error) })
+        // Render the actual word while the larger physics bundle loads. A tap
+        // during startup is remembered and starts the camera as soon as it's ready.
+        const physics = await import('../physics/letters')
+        await physics.prepare()
+        if (gone) return
+        view.connect(physics.createLetters)
+        change({ command: view.command, adjustCamera: view.adjustCamera, ready: true })
+        invalidate()
+      })
+      .catch(error => {
+        if (!gone) fail(error)
+      })
     const visibility = () => {
       get().setFrameloop(document.hidden ? 'never' : 'demand')
       if (!document.hidden) invalidate()
@@ -89,14 +93,25 @@ function World() {
         invalidate()
       }
       // Supersample the last idle frame without paying for it throughout a blast.
-      const scale = !moving
-        ? resolutionLimit(2, size.width * size.height) : motionScale.current
+      const scale = !moving ? resolutionLimit(2, size.width * size.height) : motionScale.current
       if (get().viewport.dpr !== scale) setDpr(scale)
       renderer.render(scene, camera)
-    } catch (error) { fail(error) }
+    } catch (error) {
+      fail(error)
+    }
   }, 1)
-  return <OrbitControls enabled={false} ref={orbit} domElement={renderer.domElement} enableDamping dampingFactor={0.13}
-    rotateSpeed={0.68} minDistance={2.3} zoomSpeed={1.15} />
+  return (
+    <OrbitControls
+      enabled={false}
+      ref={orbit}
+      domElement={renderer.domElement}
+      enableDamping
+      dampingFactor={0.13}
+      rotateSpeed={0.68}
+      minDistance={2.3}
+      zoomSpeed={1.15}
+    />
+  )
 }
 
 const camera = { near: 0.05, far: 120, position: [0, 0, 19] as [number, number, number] }
@@ -104,7 +119,9 @@ const camera = { near: 0.05, far: 120, position: [0, 0, 19] as [number, number, 
 // A parent update would reconfigure the canvas with the default DPR and
 // clear the frame we just rendered. The scene listens to commands directly.
 export default memo(function Viewport() {
-  return <Canvas frameloop="demand" gl={createRenderer} shadows={{ enabled: false }} camera={camera} flat linear>
-    <World />
-  </Canvas>
+  return (
+    <Canvas frameloop="demand" gl={createRenderer} shadows={{ enabled: false }} camera={camera} flat linear>
+      <World />
+    </Canvas>
+  )
 })

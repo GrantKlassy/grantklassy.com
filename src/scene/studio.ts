@@ -1,6 +1,15 @@
 import { publishCamera, type OrbitValue } from './liveCamera'
 import { createFraming } from './framing'
-import { Group, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, RingGeometry, Vector3, type PerspectiveCamera } from 'three/webgpu'
+import {
+  Group,
+  MathUtils,
+  Mesh,
+  MeshBasicMaterial,
+  PlaneGeometry,
+  RingGeometry,
+  Vector3,
+  type PerspectiveCamera,
+} from 'three/webgpu'
 import { change, studio, useStudio, type Action, type Tap } from '../state'
 import type { createLetters, Letters } from '../physics/letters'
 import { useTuning, settings, type Settings } from '../tuning'
@@ -11,8 +20,13 @@ import type { Word } from './model'
 
 const origin = new Vector3()
 
-export function buildStudio(word: Word, canvas: HTMLCanvasElement, camera: PerspectiveCamera,
-  orbit: Orbit, wake: () => void) {
+export function buildStudio(
+  word: Word,
+  canvas: HTMLCanvasElement,
+  camera: PerspectiveCamera,
+  orbit: Orbit,
+  wake: () => void,
+) {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
   const theme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!
   const group = new Group()
@@ -57,10 +71,11 @@ export function buildStudio(word: Word, canvas: HTMLCanvasElement, camera: Persp
       flash = pulse
     }
   }
-  const first = word[0]!, last = word[word.length - 1]!
+  const first = word[0]!,
+    last = word[word.length - 1]!
   const wordWidth = last.home.x - first.home.x + (first.size.x + last.size.x) / 2
   const framing = createFraming(camera, orbit, wordWidth)
-  let simulation: { physics: Letters, input: ReturnType<typeof bindInput> } | undefined
+  let simulation: { physics: Letters; input: ReturnType<typeof bindInput> } | undefined
   function connect(create: typeof createLetters) {
     const physics = create(word, onImpact, camera, orbit.target)
     const input = bindInput(canvas, camera, orbit, meshes, physics, wake, framing.finishApproach, explode)
@@ -70,7 +85,9 @@ export function buildStudio(word: Word, canvas: HTMLCanvasElement, camera: Persp
   const lamp = new Vector3()
   let spin = 0
 
-  let viewportWidth = 1, viewportHeight = 1, visibleHeightRatio = 1
+  let viewportWidth = 1,
+    viewportHeight = 1,
+    visibleHeightRatio = 1
   function size(width: number, height: number) {
     if (width <= 0 || height <= 0) return
     viewportWidth = width
@@ -95,8 +112,8 @@ export function buildStudio(word: Word, canvas: HTMLCanvasElement, camera: Persp
     orbit.rotateSpeed = next.rotateSpeed
     orbit.zoomSpeed = next.zoomSpeed
     orbit.dampingFactor = next.damping
-    const reframe = next.yaw !== prev.yaw || next.elevation !== prev.elevation ||
-      next.perspective !== prev.perspective
+    const reframe =
+      next.yaw !== prev.yaw || next.elevation !== prev.elevation || next.perspective !== prev.perspective
     if (reframe || next.frontWidth !== prev.frontWidth || next.zoom !== prev.zoom) {
       framing.resize(viewportWidth, viewportHeight, reframe)
     }
@@ -154,17 +171,23 @@ export function buildStudio(word: Word, canvas: HTMLCanvasElement, camera: Persp
         input.reset()
         framing.move(!studio().active, reduced.matches ? 0 : 450)
         break
-      case 'left': case 'right':
+      case 'left':
+      case 'right':
         framing.finishApproach()
         orbit.setAzimuthalAngle(orbit.getAzimuthalAngle() + (action === 'left' ? -0.16 : 0.16))
         break
-      case 'up': case 'down':
+      case 'up':
+      case 'down':
         framing.finishApproach()
         orbit.setPolarAngle(orbit.getPolarAngle() + (action === 'up' ? -0.14 : 0.14))
         break
-      case 'in': case 'out':
+      case 'in':
+      case 'out':
         framing.finishApproach()
-        camera.position.sub(orbit.target).multiplyScalar(action === 'in' ? 0.8 : 1.25).add(orbit.target)
+        camera.position
+          .sub(orbit.target)
+          .multiplyScalar(action === 'in' ? 0.8 : 1.25)
+          .add(orbit.target)
         orbit.update()
         break
     }
@@ -214,8 +237,9 @@ export function buildStudio(word: Word, canvas: HTMLCanvasElement, camera: Persp
     lamp.y += (1 - Math.min(1, flash + charge)) * 2
     light.lamp.value.lerp(lamp, transition)
     // Anchor the horizontal light pool to the bottom of the view at the orbit target.
-    const floor = orbit.target.y - camera.position.distanceTo(orbit.target) *
-      visibleHeightRatio / camera.projectionMatrix.elements[5]
+    const floor =
+      orbit.target.y -
+      (camera.position.distanceTo(orbit.target) * visibleHeightRatio) / camera.projectionMatrix.elements[5]
     glow.position.set(source.x, floor, source.z)
     halo.opacity = charge * 0.86
     halo.color.setHSL(hue, 1, 0.65)
@@ -229,7 +253,9 @@ export function buildStudio(word: Word, canvas: HTMLCanvasElement, camera: Persp
     const alpha = physics.moving ? physics.step(dt, visibleHeightRatio) : 1
     const depth = state.returning
       ? MathUtils.lerp(cfg.playDepth, cfg.frontDepth, framing.progress)
-      : state.active ? cfg.playDepth : cfg.frontDepth
+      : state.active
+        ? cfg.playDepth
+        : cfg.frontDepth
     for (const [i, l] of physics.letters.entries()) {
       const mesh = meshes[i]!
       mesh.scale.z = depth
@@ -243,19 +269,34 @@ export function buildStudio(word: Word, canvas: HTMLCanvasElement, camera: Persp
       shade.visible = camera.position.y > floor && pos.y < 3.6
     }
     const particles = burst.update(dt, camera.quaternion, framing.light)
-    return framing.progress < 1 || (state.active && (particles || physics.moving || input.pressing ||
-      light.strength.value > 0 || flash > 0.001 ||
-      light.lamp.value.distanceToSquared(lamp) > 0.0001))
+    return (
+      framing.progress < 1 ||
+      (state.active &&
+        (particles ||
+          physics.moving ||
+          input.pressing ||
+          light.strength.value > 0 ||
+          flash > 0.001 ||
+          light.lamp.value.distanceToSquared(lamp) > 0.0001))
+    )
   }
 
-  return { group, command, adjustCamera, size, frame, connect, dispose() {
-    setPageBackground(0)
-    unsubscribe()
-    stopDebug()
-    simulation?.input.dispose()
-    burst.dispose()
-    simulation?.physics.dispose()
-    for (const asset of [quad, backdrop, metal, pool, shadow, circle, halo]) asset.dispose()
-    for (const glyph of word) glyph.geometry.dispose()
-  } }
+  return {
+    group,
+    command,
+    adjustCamera,
+    size,
+    frame,
+    connect,
+    dispose() {
+      setPageBackground(0)
+      unsubscribe()
+      stopDebug()
+      simulation?.input.dispose()
+      burst.dispose()
+      simulation?.physics.dispose()
+      for (const asset of [quad, backdrop, metal, pool, shadow, circle, halo]) asset.dispose()
+      for (const glyph of word) glyph.geometry.dispose()
+    },
+  }
 }

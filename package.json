@@ -13,7 +13,9 @@
     "build": "npm run check && vite build",
     "preview": "vite preview",
     "test:e2e": "playwright test",
-    "assets": "node scripts/letters.ts"
+    "assets": "node scripts/letters.ts",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.21.0",
@@ -39,6 +41,7 @@
     "@vitejs/plugin-react": "6.3.1",
     "clipper-lib": "6.4.2",
     "fontkit": "3.1.1",
+    "prettier": "3.10.3",
     "sharp": "0.35.6",
     "typescript": "7.0.2",
     "vite": "8.4.4",
