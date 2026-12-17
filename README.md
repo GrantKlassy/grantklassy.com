@@ -20,7 +20,7 @@ The word is a single 3D scene from the first frame. A front-facing perspective c
 
 The walls confine the letters. You can click or hold anywhere outside them to create an explosion there.
 
-The letters stay in zero gravity from the opening click through every blast, grab and throw. Five seconds after the last click or tap, a single one-second transition pulls the camera back, turns it front-on, reassembles the letters and fades the lighting. Moving the pointer, scrolling and keyboard shortcuts don't extend the deadline. A held gesture pauses the countdown until release.
+The letters stay in zero gravity from the opening click through every blast, grab and throw. Three seconds after the last click or tap, a single one-second transition pulls the camera back, turns it front-on, reassembles the letters and fades the lighting. Moving the pointer, scrolling and keyboard shortcuts don't extend the deadline. A held gesture pauses the countdown until release.
 
 The speed slider ranges from 0.05× to 1× and affects the simulation, sparks and flashes. The camera and return timing use real time. Once the camera moves in, explosions leave its position and zoom untouched. Tapping during the return fires another burst from the visible camera and letter poses.
 

@@ -14,7 +14,7 @@ export const parameters = {
   zoomSpeed: dial('Camera', 'Wheel speed', 1.15, 0.1, 3, 0.05),
   damping: dial('Camera', 'Orbit damping', 0.13, 0.02, 1, 0.01),
 
-  idle: dial('Timing', 'Click timeout (s)', 5, 0.5, 30, 0.5),
+  idle: dial('Timing', 'Click timeout (s)', 3, 0.5, 30, 0.5),
   approach: dial('Timing', 'Move in (s)', 0.86, 0.1, 3, 0.01),
   duration: dial('Timing', 'Return (s)', 1, 0.1, 4, 0.05),
   speed: dial('Timing', 'Simulation speed', 1, 0.05, 1, 0.05),

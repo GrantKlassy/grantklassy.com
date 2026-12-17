@@ -130,7 +130,7 @@ test('one visible canvas renders the front view, the playground and the return @
   expect(errors).toEqual([])
 })
 
-test('five seconds without clicking start a one-second return even with pointer movement @mobile', async ({ page, isMobile }) => {
+test('three seconds without clicking start a one-second return even with pointer movement @mobile', async ({ page, isMobile }) => {
   await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
@@ -143,9 +143,9 @@ test('five seconds without clicking start a one-second return even with pointer 
   await expect(canvas).toBeVisible()
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('=')
-  await page.clock.fastForward(4000)
+  await page.clock.fastForward(2000)
   await tap()
-  await page.clock.fastForward(4000)
+  await page.clock.fastForward(2000)
   const root = page.locator('[data-ready]')
   await expect(root).toHaveAttribute('data-active', 'true')
   await page.mouse.move(100, 100)
@@ -153,7 +153,7 @@ test('five seconds without clicking start a one-second return even with pointer 
   await page.clock.fastForward(6000)
   await expect(root).toHaveAttribute('data-active', 'true')
   await page.mouse.up()
-  await page.clock.fastForward(4000)
+  await page.clock.fastForward(2000)
   await page.mouse.move(160, 130)
   if (!isMobile) await page.mouse.wheel(0, -60)
   await page.keyboard.press('ArrowLeft')
@@ -316,7 +316,7 @@ test('debug settings update the same scene, persist on request and export as JSO
   await expect(panel).toContainText('Copied all settings')
   const json = await page.evaluate(() => navigator.clipboard.readText())
   expect(JSON.parse(json)).toMatchObject({
-    frontWidth: 230, gravity: -8.5, frontDepth: 0.001, playDepth: 1.5, idle: 5, duration: 1,
+    frontWidth: 230, gravity: -8.5, frontDepth: 0.001, playDepth: 1.5, idle: 3, duration: 1,
   })
   await panel.getByRole('button', { name: 'Save locally' }).click()
   await page.reload()
@@ -525,7 +525,7 @@ test('extra taps and charged explosions leave the camera alone @mobile', async (
   await page.mouse.down()
   await page.clock.fastForward(1500)
   await page.mouse.up()
-  for (const delay of [100, 1000, 1600, 2299]) {
+  for (const delay of [100, 1000, 1600, 299]) {
     await page.clock.fastForward(delay)
     expect(await camera.innerText()).toBe(pose)
   }
