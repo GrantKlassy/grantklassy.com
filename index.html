@@ -9,6 +9,7 @@
   <style>
     html, body {
       margin: 0;
+      height: 100%;
       overflow: hidden;
       overscroll-behavior: none;
       touch-action: none;
@@ -16,17 +17,35 @@
     html { background-color: #fff; }
     body, #root { background-color: inherit; }
     body {
-      position: fixed;
-      inset: 0;
+      height: 100dvh;
       color: #000;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       text-align: center;
     }
-    #root { position: absolute; inset: 0; }
+    #root { position: relative; height: 100%; }
+
+    /* Safari can retain the initial tint of a viewport-sized fixed layer.
+       Give each edge its own opaque box, over 10px tall and covering the
+       sample point 4px inside the viewport. Taps still reach the canvas. */
+    @media (any-pointer: coarse) {
+      .browser-edge {
+        position: fixed;
+        z-index: 1;
+        left: 0;
+        right: 0;
+        height: 12px;
+        background-color: inherit;
+        pointer-events: none;
+      }
+      .browser-edge.top { top: -6px; }
+      .browser-edge.bottom { bottom: -6px; }
+    }
   </style>
 </head>
 <body>
   <main id="root" aria-label="grantklassy"></main>
+  <div class="browser-edge top" aria-hidden="true"></div>
+  <div class="browser-edge bottom" aria-hidden="true"></div>
   <script>
     // Keep the first tap if it arrives before the application finishes loading.
     document.getElementById('root').onclick = function (event) {

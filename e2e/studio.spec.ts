@@ -20,6 +20,25 @@ async function expectPageBackground(page: Page, color: string) {
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', color)
 }
 
+async function expectMobileEdges(page: Page) {
+  const { width, height } = page.viewportSize()!
+  const x = Math.floor(width / 2)
+  const pixels = await frame(page)
+  for (const [side, y] of [['top', 4], ['bottom', height - 4]] as const) {
+    const edge = page.locator('.browser-edge.' + side)
+    await expect(edge).toHaveCSS('position', 'fixed')
+    await expect(edge).toHaveCSS('background-color', 'rgb(6, 7, 12)')
+    const box = (await edge.boundingBox())!
+    expect(box.width).toBe(width)
+    expect(box.height).toBeGreaterThan(10)
+    expect(box.y).toBeLessThanOrEqual(y)
+    expect(box.y + box.height).toBeGreaterThan(y)
+    const offset = 3 * (y * width + x)
+    expect([...pixels.subarray(offset, offset + 3)]).toEqual([6, 7, 12])
+    expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName, [x, y] as const)).toBe('CANVAS')
+  }
+}
+
 async function ink(page: Page) {
   // Measure dark letters at rest and bright letters against the burst background.
   const { width, height } = page.viewportSize()!
@@ -93,8 +112,10 @@ test('one visible canvas renders the front view, the playground and the return @
   await toggle.click()
   await expect(page.getByRole('button')).toHaveCount(1)
   if (isMobile) {
+    await expectMobileEdges(page)
     await page.setViewportSize({ width: 844, height: 390 })
     await expect(toggle).toBeInViewport()
+    await expectMobileEdges(page)
     await page.touchscreen.tap(380, 80)
     await page.setViewportSize({ width: 390, height: 844 })
   }
