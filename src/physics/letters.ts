@@ -114,6 +114,10 @@ export function createLetters(glyphs: Glyph[], impact: Impact, camera: Perspecti
     }
   }
 
+  function fitLetter(l: typeof letters[number]) {
+    if (walls.fit(l.position, l.rotation, l.hull, hullDepth)) l.body.setTranslation(l.position, true)
+  }
+
   const advance = fixedStepper(() => {
     if (!moving) return
     elapsed += stepSeconds
@@ -152,6 +156,9 @@ export function createLetters(glyphs: Glyph[], impact: Impact, camera: Perspecti
     for (const l of letters) {
       l.position.copy(l.body.translation())
       l.rotation.copy(l.body.rotation())
+      // A fast spin can carry a corner past the contact plane in one tick.
+      // Correct the pose while leaving the rebound velocity to Rapier.
+      fitLetter(l)
       if (elapsed - l.lastImpact < 0.14) continue
       world.contactPair(l.collider, walls.bottom, manifold => {
         let impulse = 0
@@ -169,7 +176,7 @@ export function createLetters(glyphs: Glyph[], impact: Impact, camera: Perspecti
     if (moving && (walls.update(camera, focus, visibleHeightRatio) || refit)) {
       refit = false
       for (const l of letters) {
-        if (walls.fit(l.position, l.rotation, l.hull, hullDepth)) l.body.setTranslation(l.position, true)
+        fitLetter(l)
         walls.fit(l.previous, l.lastRotation, l.hull, hullDepth)
       }
     }

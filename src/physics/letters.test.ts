@@ -122,6 +122,30 @@ describe('letter physics', () => {
     } finally { sim.dispose() }
   })
 
+  it('keeps the corners of fast-spinning letters on screen in a close portrait view', () => {
+    const camera = view()
+    camera.aspect = 393 / 684
+    camera.fov = 2 * Math.atan(5 / (19 * camera.aspect)) * 180 / Math.PI
+    camera.updateProjectionMatrix()
+    const sim = createLetters(word, () => {}, camera, center)
+    try {
+      sim.blast(center, 0)
+      for (const [i, letter] of sim.letters.entries()) {
+        letter.body.setLinvel(new Vector3(10 * (i - 2), 8 - i, i * 3), true)
+        letter.body.setAngvel(new Vector3(15, -26, 34), true)
+      }
+      let peak = 0
+      for (let i = 0; i < 180; i++) {
+        advance(sim, 1)
+        for (const letter of sim.letters) {
+          const box = projectedHull(camera, letter)
+          peak = Math.max(peak, box.max.x, -box.min.x, box.max.y, -box.min.y)
+        }
+      }
+      expect(peak).toBeLessThan(1.005)
+    } finally { sim.dispose() }
+  })
+
   it('limits catch-up work and carries fractional time into the next frame', () => {
     let steps = 0
     const step = fixedStepper(() => steps++)

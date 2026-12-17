@@ -66,7 +66,10 @@ export function createFraming(camera: PerspectiveCamera,
     const { zoom, yaw, elevation, perspective, frontWidth } = settings()
     burst.set(perspective, MathUtils.degToRad(90 - elevation), MathUtils.degToRad(yaw))
     camera.aspect = width / height
-    const halfHeight = Math.max(3.5, 7.55 / camera.aspect) / zoom
+    // Use the extra vertical room in portrait to show larger letters. Ease
+    // into the tighter framing as the viewport narrows, up to a 25% boost.
+    const halfWidth = MathUtils.clamp(6.25 * Math.sqrt(camera.aspect), 5, 6.25)
+    const halfHeight = Math.max(3, halfWidth / camera.aspect) / zoom
     camera.fov = MathUtils.radToDeg(2 * Math.atan(halfHeight / burst.radius))
     // Front width is in CSS pixels, independent of the burst view and DPR.
     const pixels = Math.min(frontWidth, width * 0.85)

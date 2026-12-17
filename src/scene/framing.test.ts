@@ -51,6 +51,20 @@ it('keeps the same apparent width in portrait and reverses a return in place', (
   expect(camera.position.length()).toBeCloseTo(19)
 })
 
+it('frames larger letters on a tall screen while keeping the same resting word', () => {
+  const { camera, framing } = setup()
+  for (const [width, height, fraction] of [[393, 684, 0.10], [1280, 720, 0.08]] as const) {
+    framing.resize(width, height)
+    framing.move(false, 860, 0)
+    framing.update(860)
+    // Project one camera-facing world unit at the center of the burst.
+    const edge = new Vector3(1, 0, 0).applyQuaternion(camera.quaternion).project(camera)
+    expect(edge.x / 2).toBeCloseTo(fraction, 4)
+    framing.move(true, 0)
+    expect(new Vector3(6, 0, 0).project(camera).x * width).toBeCloseTo(160)
+  }
+})
+
 it('allows live camera edits at rest without changing the lighting or distance', () => {
   const { camera, orbit, framing } = setup()
   const distance = camera.position.length()
