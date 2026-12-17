@@ -1,6 +1,8 @@
 # [grantklassy.com](https://www.grantklassy.com)
 
-The word is a single 3D scene from the first frame. A front-facing perspective camera frames eleven black letter meshes against white. The first click or tap sets off the same explosion as every later tap, with the camera moving in as the letters scatter against a dark background. The model renders while the physics engine loads. Letter depth starts at 0.001, jumps to 1 on the first blast and eases back to 0.001 as the word reassembles. At rest, the camera faces the word straight on and every surface is pure black. The word is 160 CSS pixels wide by default.
+At rest, **grantklassy** looks like a blue, underlined link on white. The first click or tap anywhere removes the underline and switches the letters to their metallic finish. The camera moves in as the letters scatter against a dark background. The blue and underline return when the word finishes reassembling.
+
+The word is a single 3D scene from the first frame. A front-facing perspective camera frames eleven letter meshes at a default width of 160 CSS pixels. The model renders while the physics engine loads. Letter depth starts at 0.001, jumps to 1 on the first blast and eases back to 0.001 as the word reassembles.
 
 ## Controls
 

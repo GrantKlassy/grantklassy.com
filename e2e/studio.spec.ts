@@ -53,7 +53,7 @@ async function expectMobileEdges(page: Page) {
 }
 
 async function ink(page: Page) {
-  // Measure dark letters at rest and bright letters against the burst background.
+  // Measure the blue word at rest and bright letters against the burst background.
   const { width, height } = page.viewportSize()!
   const pixels = await sharp(await page.screenshot())
     .resize(width, height)
@@ -97,23 +97,28 @@ test('one visible canvas renders the front view, the playground and the return @
   await expect.poll(async () => (await ink(page)).width).toBeGreaterThan(155)
   const reference = await frame(page)
   const { width, height } = page.viewportSize()!
-  let inkPixels = 0,
+  let letterPixels = 0,
+    underlinePixels = 0,
     outside = 0,
-    color = 0
+    wrongColor = 0
   for (let i = 0; i < reference.length; i += 3) {
-    if (reference[i] !== reference[i + 1] || reference[i] !== reference[i + 2]) color++
+    // Antialiased edges blend pure blue with white.
+    if (reference[i] !== reference[i + 1] || reference[i + 2] !== 255) wrongColor++
     if (reference[i] === 255) continue
-    if (Math.abs(((i / 3) % width) - width / 2) > 81 || Math.abs(Math.floor(i / 3 / width) - height / 2) > 15)
-      outside++
-    if (reference[i]! < 96) inkPixels++
+    const y = Math.floor(i / 3 / width) - height / 2
+    if (Math.abs(((i / 3) % width) - width / 2) > 81 || y < -15 || y > 18) outside++
+    if (reference[i]! >= 96) continue
+    if (y >= 15) underlinePixels++
+    else letterPixels++
   }
-  expect(inkPixels).toBeGreaterThan(750)
-  expect({ color, outside }).toEqual({ color: 0, outside: 0 })
+  expect(letterPixels).toBeGreaterThan(750)
+  expect(underlinePixels).toBeGreaterThan(300)
+  expect({ wrongColor, outside }).toEqual({ wrongColor: 0, outside: 0 })
   await page.mouse.move(63, 153)
   if (!isMobile) await page.mouse.wheel(0, -150)
   expect((await frame(page)).equals(reference)).toBe(true)
-  if (isMobile) await page.touchscreen.tap(55, 143)
-  else await page.mouse.click(55, 143)
+  if (isMobile) await page.touchscreen.tap(width / 2, height / 2)
+  else await page.mouse.click(width / 2, height / 2)
   await expect(page.locator('canvas')).toBeVisible()
   if (!isMobile) await expect(root).toHaveAttribute('data-backend', 'WebGPU')
   await expect.poll(async () => (await ink(page)).width).toBeGreaterThan(width * 0.52)
@@ -227,6 +232,13 @@ test('WebGL2 supports throwing, orbit, zoom, charge and reset', async ({ page })
   await expect(page.getByRole('button', { name: 'Debug settings' })).toBeVisible()
   await expect(page.locator('[data-ready]')).toHaveAttribute('data-backend', 'WebGL2')
   await expect.poll(async () => (await ink(page)).area).toBeGreaterThan(17000)
+  // With sparks disabled, neither the letters nor the underline should leave any link blue.
+  const play = await frame(page)
+  let linkBlue = 0
+  for (let i = 0; i < play.length; i += 3) {
+    if (play[i] === 0 && play[i + 1] === 0 && play[i + 2] === 255) linkBlue++
+  }
+  expect(linkBlue).toBe(0)
   await page.mouse.move(535, 345)
   await expect(page.locator('canvas')).toHaveCSS('cursor', 'move')
   await page.mouse.down()

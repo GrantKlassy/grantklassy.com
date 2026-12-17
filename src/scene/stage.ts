@@ -1,4 +1,5 @@
 import {
+  Box3,
   Group,
   MathUtils,
   Mesh,
@@ -8,7 +9,7 @@ import {
   Vector3,
   type PerspectiveCamera,
 } from 'three/webgpu'
-import { chargeRings, edgeColor, lighting, reducedMotion, spark } from '../constants/rendering'
+import { chargeRings, edgeColor, lighting, reducedMotion, restingLink, spark } from '../constants/rendering'
 import type { Settings } from '../constants/tuning'
 import { settings } from '../tuning'
 import { makeBurst } from './burst'
@@ -37,18 +38,26 @@ export function createStage(word: Word, camera: PerspectiveCamera, target: Vecto
     ring.visible = false
     return ring
   })
-  const meshes = word.map(({ geometry, home }) => {
-    const mesh = new Mesh(geometry, metal)
+  const link = new MeshBasicMaterial({ color: restingLink.color })
+  const bounds = new Box3()
+  const meshes = word.map<Mesh>(({ geometry, home }) => {
+    const mesh = new Mesh(geometry, link)
     mesh.position.copy(home)
+    bounds.expandByObject(mesh)
     return mesh
   })
+  const { min, max } = bounds
+  const wordWidth = max.x - min.x
+  const underline = new Mesh(quad, link)
+  underline.scale.set(wordWidth / 2, restingLink.thickness / 2, 1)
+  underline.position.set((min.x + max.x) / 2, min.y - restingLink.gap - restingLink.thickness / 2, 0)
   const shadows = word.map(() => {
     const footprint = new Mesh(quad, shadow)
     footprint.visible = false
     footprint.rotation.x = -Math.PI / 2
     return footprint
   })
-  group.add(sky, ...meshes, ...shadows, glow, burst.mesh, ...rings)
+  group.add(sky, ...meshes, underline, ...shadows, glow, burst.mesh, ...rings)
 
   let hue = settings().hue / 360
   let flash = 0
@@ -77,9 +86,17 @@ export function createStage(word: Word, camera: PerspectiveCamera, target: Vecto
     light.opacity.value = next.shadows
   }
 
+  function setResting(resting: boolean) {
+    underline.visible = resting
+    for (const mesh of meshes) mesh.material = resting ? link : metal
+  }
+
   function explode(at: Vector3, power: number, first: boolean) {
     const cfg = settings()
-    if (first) hue = cfg.hue / 360
+    if (first) {
+      setResting(false)
+      hue = cfg.hue / 360
+    }
     hue = (hue + cfg.colorStep / 360) % 1
     // Only the letters collide with the walls. Light, sparks and force share the actual hit.
     hit.copy(at)
@@ -164,6 +181,7 @@ export function createStage(word: Word, camera: PerspectiveCamera, target: Vecto
   return {
     group,
     meshes,
+    wordWidth,
     onImpact,
     configure,
     explode,
@@ -172,13 +190,14 @@ export function createStage(word: Word, camera: PerspectiveCamera, target: Vecto
       light.aspect.value = aspect
     },
     clear() {
+      setResting(true)
       burst.clear()
       flash = 0
     },
     dispose() {
       setPageBackground(0)
       burst.dispose()
-      for (const asset of [quad, backdrop, metal, pool, shadow, circle, halo]) asset.dispose()
+      for (const asset of [quad, backdrop, link, metal, pool, shadow, circle, halo]) asset.dispose()
       disposeWord(word)
     },
   }

@@ -77,7 +77,6 @@ export function makeLight() {
     .add(spec.mul(0.74).mul(strength).mul(highlights))
     .add(rim.mul(0.21))
   const metal = new MeshBasicNodeMaterial()
-  // At the front endpoint every surface, including the bevel, is pure black.
   metal.colorNode = mix(silver, chrome, side.mul(edges)).add(moving).mul(brightness).mul(reveal)
 
   const backdrop = new MeshBasicNodeMaterial({ depthTest: false, depthWrite: false })

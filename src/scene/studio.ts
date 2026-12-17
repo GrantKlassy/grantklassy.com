@@ -24,10 +24,7 @@ export function buildStudio(
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
   const stage = createStage(word, camera, orbit.target, reduced)
   const { group, meshes } = stage
-  const first = word[0]!
-  const last = word[word.length - 1]!
-  const wordWidth = last.home.x - first.home.x + (first.size.x + last.size.x) / 2
-  const framing = createFraming(camera, orbit, wordWidth)
+  const framing = createFraming(camera, orbit, stage.wordWidth)
   let simulation: { physics: Letters; input: ReturnType<typeof bindInput> } | undefined
 
   function connect(create: typeof createLetters) {
