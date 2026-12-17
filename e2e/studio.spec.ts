@@ -10,9 +10,7 @@ async function seedSettings(page: Page, values: Partial<Settings>) {
 }
 
 // Picking a specific letter requires a stationary target in the gesture tests.
-function keepLettersStill(page: Page) {
-  return seedSettings(page, { impulse: 0, drift: 0, count: 0 })
-}
+const stillLetters = { impulse: 0, drift: 0, count: 0 }
 
 async function frame(page: Page) {
   return sharp(await page.screenshot())
@@ -219,7 +217,11 @@ test('WebGL2 supports throwing, orbit, zoom, charge and reset', async ({ page })
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await keepLettersStill(page)
+  // Leave room above the held letter even after the grab spring settles.
+  // With the default zoom step, only the first frame clears 40 pixels.
+  // This test explicitly returns with Escape. Give slow software renderers
+  // time for the orbit and wheel gestures between clicks.
+  await seedSettings(page, { ...stillLetters, keyZoom: 1.5, idle: 30 })
   await page.goto('/?backend=webgl2')
   await page.keyboard.press('Enter')
   await expect(page.getByRole('button', { name: 'Debug settings' })).toBeVisible()
@@ -289,7 +291,7 @@ test('two fingers can transition from a letter to pinch zoom without a blast', a
     const errors: string[] = []
     page.on('pageerror', error => errors.push(error.message))
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    await keepLettersStill(page)
+    await seedSettings(page, stillLetters)
     await page.goto('/?backend=webgl2')
     await page.touchscreen.tap(198, 410)
     await expect(page.getByRole('button', { name: 'Debug settings' })).toBeVisible()
@@ -419,7 +421,7 @@ test('debug preview can hold a blast open, then return on the configured deadlin
 test('live camera follows orbit, pan, dolly and reset independently of settings', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   // Keep the orbit drag on the background even after the burst.
-  await keepLettersStill(page)
+  await seedSettings(page, stillLetters)
   await page.goto('/?debug&backend=webgl2')
   await expect(page.locator('[data-ready]')).toHaveAttribute('data-ready', 'true')
   const panel = page.getByRole('region', { name: 'Scene settings' })
