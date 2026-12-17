@@ -21,7 +21,8 @@ export const parameters = {
 
   gravity: dial('Physics', 'Gravity Y', 0, -30, 30, 0.1),
   drift: dial('Physics', 'Drift', 0.35, 0, 4, 0.05),
-  depth: dial('Physics', 'Letter depth', 0.5, 0.1, 3, 0.05),
+  frontDepth: dial('Physics', 'Letter depth', 0.1, 0.1, 3, 0.05),
+  playDepth: dial('Physics', 'Letter depth', 1, 0.1, 3, 0.05),
   drag: dial('Physics', 'Linear drag', 0.27, 0, 3, 0.01),
   spinDrag: dial('Physics', 'Angular drag', 0.65, 0, 3, 0.01),
   bounce: dial('Physics', 'Restitution', 0.54, 0, 1, 0.01),

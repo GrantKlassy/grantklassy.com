@@ -75,10 +75,11 @@ describe('letter physics', () => {
       sim.blast(center, 0)
       advance(sim, 120)
       expect(sim.letters[0]!.position.y).toBe(0)
-      sim.configure({ ...defaults, gravity: -9.8, drift: 0, depth: 2 })
+      sim.configure({ ...defaults, gravity: -9.8, drift: 0, playDepth: 2 })
       advance(sim, 12)
       expect(sim.letters[0]!.position.y).toBeLessThan(-0.1)
-      expect(sim.letters[0]!.collider.vertices()).toContain(0.5)
+      const z = sim.letters[0]!.collider.vertices().filter((_, i) => i % 3 === 2)
+      expect(Math.max(...z)).toBeCloseTo(0.5)
     } finally { sim.dispose() }
   })
 })

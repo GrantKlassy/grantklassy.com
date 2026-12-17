@@ -38,7 +38,9 @@ export function createLetters(glyphs: Glyph[], impact: Impact) {
     }
   })
   let config = settings()
-  let depth = 1
+  // Collisions only run during play. Keep the hulls ready for the next blast
+  // while the visible letters flatten on their way back to the front.
+  let hullDepth = 1
   function configure(next: Settings) {
     config = next
     world.gravity.y = config.gravity
@@ -49,13 +51,13 @@ export function createLetters(glyphs: Glyph[], impact: Impact) {
     for (const { body, collider, hull } of letters) {
       body.setLinearDamping(config.drag)
       body.setAngularDamping(config.spinDrag)
-      if (depth !== config.depth) {
-        const points = hull.map((v, index) => index % 3 === 2 ? v * config.depth : v)
+      if (hullDepth !== config.playDepth) {
+        const points = hull.map((v, index) => index % 3 === 2 ? v * config.playDepth : v)
         collider.setShape(new RAPIER.ConvexPolyhedron(points))
       }
       body.wakeUp()
     }
-    depth = config.depth
+    hullDepth = config.playDepth
   }
   configure(config)
 

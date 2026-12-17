@@ -72,6 +72,7 @@ function Dial({ id }: { id: Parameter }) {
 
 export function Debug({ burst, front }: { burst: () => void, front: () => void }) {
   const { active, ready, pin, backend, showBounds } = useStudio()
+  const hiddenDepth = active ? 'frontDepth' : 'playDepth'
   const [group, setGroup] = useState('Camera')
   const [notice, notify] = useState('')
   const [fallback, setFallback] = useState('')
@@ -113,7 +114,7 @@ export function Debug({ burst, front }: { burst: () => void, front: () => void }
           <small>X ±{bounds.halfWidth} · Y {bounds.floor} to {bounds.ceiling} · Z ±{bounds.halfDepth}</small>
         </span>
       </label>}
-      {keys.filter(k => parameters[k].group === group).map(k => <Dial key={k} id={k} />)}
+      {keys.filter(k => parameters[k].group === group && k !== hiddenDepth).map(k => <Dial key={k} id={k} />)}
     </div>
     <footer>
       <div role="status">{notice || 'Click a changed label to reset it.'}</div>

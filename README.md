@@ -1,6 +1,6 @@
 # [grantklassy.com](https://www.grantklassy.com)
 
-The word is a single 3D scene from the first frame. A front-facing perspective camera frames eleven black letter meshes against white. The first click or tap sets off the same explosion as every later tap, with the camera moving in as the letters scatter against a dark background. The model renders while the physics engine loads. The letters keep their full depth throughout. At rest, the camera faces the word straight on and every surface is pure black. The word is 160 CSS pixels wide by default.
+The word is a single 3D scene from the first frame. A front-facing perspective camera frames eleven black letter meshes against white. The first click or tap sets off the same explosion as every later tap, with the camera moving in as the letters scatter against a dark background. The model renders while the physics engine loads. Letter depth starts at 0.1, jumps to 1 on the first blast and eases back to 0.1 as the word reassembles. At rest, the camera faces the word straight on and every surface is pure black. The word is 160 CSS pixels wide by default.
 
 ## Controls
 
@@ -33,6 +33,7 @@ Press **D** at any time, use the sliders icon after a burst or open `/?debug`.
 - **Front** returns to the original word. **Burst** fires one explosion. **Hold open** pauses the click timeout while the panel is visible.
 - **Live camera** tracks the actual angle, distance, effective zoom, position and target. Its sliders work even at rest, and **Reset view** restores the current framing without firing a burst. Dragging, panning and zooming update the same values.
 - **Camera settings** controls the front width, the initial framing for a burst and how the camera responds to input. Saving or copying settings includes these defaults and omits transient camera movement.
+- **Physics → Letter depth** adjusts the current mode. Use **Front** and **Burst** to edit the two depths separately. Saving or copying settings includes both.
 - **Physics → Show bounding box** outlines the six collision walls in cyan. The outline stays visible when you close the panel or the camera returns to the front. Uncheck it or reload to hide it.
 - **Particles** defaults to a 360° spark hue and 360° spread. Each spark gets a random color from the whole rainbow.
 - Click a highlighted label to reset that value. **Defaults** restores the built-in settings for the current session.

@@ -1,6 +1,6 @@
 import { publishCamera, type OrbitValue } from './liveCamera'
 import { createFraming } from './framing'
-import { Box3, Box3Helper, Group, Mesh, MeshBasicMaterial, PlaneGeometry, RingGeometry, Vector3, type LineBasicMaterial, type PerspectiveCamera } from 'three/webgpu'
+import { Box3, Box3Helper, Group, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, RingGeometry, Vector3, type LineBasicMaterial, type PerspectiveCamera } from 'three/webgpu'
 import { change, studio, useStudio, type Action, type Tap } from '../state'
 import type { createLetters, Letters } from '../physics/letters'
 import { bounds, floor } from '../physics/step'
@@ -91,7 +91,9 @@ export function buildStudio(word: Word, canvas: HTMLCanvasElement, camera: Persp
 
   function configure(next: Settings, prev: Settings) {
     if (next.hue !== prev.hue) hue = next.hue / 360
-    for (const mesh of meshes) mesh.scale.z = next.depth
+    if (!simulation) {
+      for (const mesh of meshes) mesh.scale.z = next.frontDepth
+    }
     light.brightness.value = next.brightness
     light.edges.value = next.chrome
     light.highlights.value = next.highlights
@@ -218,8 +220,12 @@ export function buildStudio(word: Word, canvas: HTMLCanvasElement, camera: Persp
       ring.rotation.set(time * 4 + i * 2, time * 3 + i * 1.2, time)
     }
     const alpha = physics.moving ? physics.step(dt) : 1
+    const depth = state.returning
+      ? MathUtils.lerp(cfg.playDepth, cfg.frontDepth, framing.progress)
+      : state.active ? cfg.playDepth : cfg.frontDepth
     for (const [i, l] of physics.letters.entries()) {
       const mesh = meshes[i]!
+      mesh.scale.z = depth
       mesh.position.lerpVectors(l.previous, l.position, alpha)
       mesh.quaternion.slerpQuaternions(l.lastRotation, l.rotation, alpha)
       const pos = mesh.position
