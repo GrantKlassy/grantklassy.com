@@ -22,7 +22,7 @@ The word is a single 3D scene from the first frame. A front-facing perspective c
 
 Letters bounce off all four edges of the window. Zoom out to give them more room. The walls follow the camera as you orbit, pan or resize the window. If an edge moves past a letter, the letter moves back into view and keeps its velocity.
 
-Click or hold anywhere in the scene to create an explosion. Letters close to the tap on screen get a stronger outward push, even when they’re at different depths. Only explosions produce sparks and flashes.
+Click or hold anywhere in the scene to create an explosion. Letters close to the tap on screen get a stronger outward push, even when they’re at different depths. Each blast adds to the letters’ current velocity and spin. Repeated taps from the same side build speed, while taps from the opposite side can slow or reverse a letter. Only explosions produce sparks and flashes.
 
 The letters stay in zero gravity from the opening click through every blast, grab and throw. Three seconds after the last click or tap, a single one-second transition pulls the camera back, turns it front-on, reassembles the letters and fades the lighting. Moving the pointer, scrolling and keyboard shortcuts don't extend the deadline. A held gesture pauses the countdown until release.
 

@@ -1,4 +1,4 @@
-import { describe, expect, it, beforeAll } from 'vitest'
+import { describe, expect, it, beforeAll, vi } from 'vitest'
 import { Box3, PerspectiveCamera, Vector3 } from 'three'
 import { defaults } from '../constants/tuning'
 import { createLetters, prepare, type Letters } from './letters'
@@ -283,15 +283,60 @@ it('launches center hits visibly and scales the outward push with proximity and 
   try {
     sim.blast(center, 1)
     expect(Math.hypot(body.linvel().x, body.linvel().y)).toBeGreaterThan(18)
-    const speed = (distance: number, power: number) => {
-      sim.blast(new Vector3(-distance, 0, 0), power)
+    const push = (distance: number, power: number) => {
       const outward = new Vector3(camera.position.z, 0, -distance).normalize()
-      return outward.dot(body.linvel())
+      const before = outward.dot(body.linvel())
+      sim.blast(new Vector3(-distance, 0, 0), power)
+      return outward.dot(body.linvel()) - before
     }
-    const near = speed(0.5, 1)
-    expect(near).toBeGreaterThan(2 * speed(5, 1))
-    expect(speed(0.5, 2)).toBeCloseTo(2 * near)
-    expect(speed(0.5, 0)).toBe(0)
+    const near = push(0.5, 1)
+    expect(near).toBeGreaterThan(2 * push(5, 1))
+    expect(push(0.5, 2)).toBeCloseTo(2 * near)
+    expect(push(0.5, 0)).toBe(0)
+  } finally {
+    sim.dispose()
+  }
+})
+
+it('adds rapid blasts to each letter’s velocity and spin before the next physics step', () => {
+  const sim = createLetters(word, view(), center)
+  // Repeat the same sideways kick and spin so each contribution is measurable.
+  const random = vi.spyOn(Math, 'random').mockReturnValue(0.75)
+  try {
+    sim.blast(center, 1)
+    const first = sim.letters.map(({ body }) => ({
+      velocity: new Vector3().copy(body.linvel()),
+      spin: new Vector3().copy(body.angvel()),
+    }))
+    sim.blast(center, 1)
+    sim.blast(center, 0.5)
+    for (const [i, { body }] of sim.letters.entries()) {
+      const { velocity, spin } = first[i]!
+      expect(velocity.multiplyScalar(2.5).distanceTo(body.linvel())).toBeLessThan(0.0001)
+      expect(spin.multiplyScalar(2.5).distanceTo(body.angvel())).toBeLessThan(0.0001)
+    }
+  } finally {
+    random.mockRestore()
+    sim.dispose()
+  }
+})
+
+it('a blast opposing a throw slows the letter before another reverses it', () => {
+  const home = new Vector3(0.8, 0, 0)
+  const sim = createLetters([{ home, hull }], view(), center)
+  const letter = sim.letters[0]!
+  try {
+    sim.grab(0, home)
+    sim.throwLetter(new Vector3(-15, 0, 0))
+    advance(sim, 1)
+    const before = letter.body.linvel().x
+    const previous = letter.previous.clone()
+    sim.blast(center, 0.5)
+    expect(letter.body.linvel().x).toBeGreaterThan(before)
+    expect(letter.body.linvel().x).toBeLessThan(0)
+    expect(letter.previous).toEqual(previous)
+    sim.blast(center, 1)
+    expect(letter.body.linvel().x).toBeGreaterThan(0)
   } finally {
     sim.dispose()
   }

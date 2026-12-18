@@ -116,14 +116,16 @@ export function createLetters(glyphs: Glyph[], camera: PerspectiveCamera, focus:
   function blast(point: Vector3, power: number) {
     held = -1
     pull = 0
-    moving = true
     // Measure proximity to the tap ray. A letter can be right beside the
     // pointer on screen even when it's well behind the explosion in 3D.
     blastAxis.subVectors(point, camera.position).normalize()
     if (!blastAxis.lengthSq()) camera.getWorldDirection(blastAxis)
     for (const l of letters) {
-      l.previous.copy(l.position)
-      l.lastRotation.copy(l.rotation)
+      // Only reset interpolation when launching from rest or interrupting a return.
+      if (!moving) {
+        l.previous.copy(l.position)
+        l.lastRotation.copy(l.rotation)
+      }
       const delta = force.subVectors(l.position, point)
       delta.addScaledVector(blastAxis, -delta.dot(blastAxis))
       const distance = delta.length()
@@ -134,7 +136,7 @@ export function createLetters(glyphs: Glyph[], camera: PerspectiveCamera, focus:
       }
       delta.normalize()
       const falloff = Math.exp(-distance * config.falloff)
-      const strength = (launch.baseStrength + launch.distanceStrength * falloff) * config.impulse
+      const strength = (launch.baseStrength + launch.distanceStrength * falloff) * config.impulse * power
       // Randomize the sideways and depth components without cancelling the push.
       velocity
         .crossVectors(blastAxis, delta)
@@ -142,10 +144,13 @@ export function createLetters(glyphs: Glyph[], camera: PerspectiveCamera, focus:
         .addScaledVector(blastAxis, randomSigned() * launch.spread)
         .addScaledVector(delta, launch.radialSpeed + launch.closeBoost * falloff)
         .multiplyScalar(strength)
-      spin.set(randomSigned(), randomSigned(), randomSigned()).multiplyScalar(launch.spinSpeed * strength)
-      l.body.setLinvel(velocity.multiplyScalar(power), true)
-      l.body.setAngvel(spin.multiplyScalar(power * config.spin), true)
+      spin
+        .set(randomSigned(), randomSigned(), randomSigned())
+        .multiplyScalar(launch.spinSpeed * strength * config.spin)
+      l.body.setLinvel(velocity.add(l.body.linvel()), true)
+      l.body.setAngvel(spin.add(l.body.angvel()), true)
     }
+    moving = true
   }
 
   function fitLetter(l: (typeof letters)[number]) {
