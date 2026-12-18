@@ -58,7 +58,7 @@ describe('letter physics', () => {
     camera.lookAt(focus)
     camera.updateMatrixWorld()
     const home = new Vector3(0, 0, depth).applyQuaternion(camera.quaternion).add(focus)
-    const sim = createLetters([{ home, hull }], () => {}, camera, focus)
+    const sim = createLetters([{ home, hull }], camera, focus)
     try {
       sim.configure({ ...defaults, drift: 0, drag: 0 })
       sim.blast(center, 0)
@@ -86,7 +86,7 @@ describe('letter physics', () => {
   it('gives a grabbed letter more room on zoom out and fits both poses after a sudden view change', () => {
     const camera = view()
     const focus = new Vector3()
-    const sim = createLetters([{ home: center, hull }], () => {}, camera, focus)
+    const sim = createLetters([{ home: center, hull }], camera, focus)
     const letter = sim.letters[0]!
     try {
       sim.grab(0, new Vector3(100, 0, 0))
@@ -119,7 +119,7 @@ describe('letter physics', () => {
 
   it('tracks the visible top edge when a phone rotates during a drag', () => {
     const camera = view()
-    const sim = createLetters([{ home: center, hull }], () => {}, camera, center)
+    const sim = createLetters([{ home: center, hull }], camera, center)
     try {
       sim.grab(0, new Vector3(0, 100, 0))
       for (const [width, height] of [
@@ -142,7 +142,7 @@ describe('letter physics', () => {
     camera.aspect = 393 / 684
     camera.fov = (2 * Math.atan(5 / (19 * camera.aspect)) * 180) / Math.PI
     camera.updateProjectionMatrix()
-    const sim = createLetters(word, () => {}, camera, center)
+    const sim = createLetters(word, camera, center)
     try {
       sim.blast(center, 0)
       for (const [i, letter] of sim.letters.entries()) {
@@ -174,16 +174,15 @@ describe('letter physics', () => {
   })
 
   it('floats across blasts and throws until the camera drives a single return', () => {
-    const impacts: number[] = []
     const camera = view()
-    const sim = createLetters(word, speed => impacts.push(speed), camera, center)
+    const sim = createLetters(word, camera, center)
     try {
       sim.grab(2, new Vector3(0, 2, 0))
       advance(sim, 45)
       expect(sim.letters[2]!.position.y).toBeCloseTo(2, 1)
       sim.throwLetter(new Vector3(3, -16, 0))
       advance(sim, 40)
-      expect(impacts.length).toBeGreaterThan(0)
+      expect(sim.letters[2]!.body.linvel().y).toBeGreaterThan(0)
       expect(sim.letters.every(l => l.position.clone().project(camera).y > -1)).toBe(true)
       advance(sim, 155)
       expect(sim.moving).toBe(true)
@@ -212,7 +211,7 @@ describe('letter physics', () => {
   })
 
   it('uses zero gravity by default and accepts live gravity and depth edits', () => {
-    const sim = createLetters(word, () => {}, view(), center)
+    const sim = createLetters(word, view(), center)
     try {
       sim.configure({ ...defaults, drift: 0 })
       sim.blast(center, 0)
@@ -230,7 +229,7 @@ describe('letter physics', () => {
 })
 
 it('leaves sleeping bodies alone during visual edits and applies live throw limits', () => {
-  const sim = createLetters([{ home: center, hull }], () => {}, view(), center)
+  const sim = createLetters([{ home: center, hull }], view(), center)
   const { body } = sim.letters[0]!
   try {
     body.sleep()
@@ -250,22 +249,50 @@ it('leaves sleeping bodies alone during visual edits and applies live throw limi
   }
 })
 
-it('filters floor effects by impact threshold without changing the rebound', () => {
-  function drop(impactThreshold: number) {
-    let hits = 0
-    const sim = createLetters([{ home: center, hull }], () => hits++, view(), center)
-    try {
-      sim.configure({ ...defaults, impactThreshold, drift: 0, drag: 0 })
-      sim.grab(0, center)
-      sim.throwLetter(new Vector3(0, -10, 0))
-      advance(sim, 38)
-      return { hits, velocity: sim.letters[0]!.body.linvel().y }
-    } finally {
-      sim.dispose()
-    }
+it.each([
+  ['x', 1, 4],
+  ['x', -1, -4],
+  ['y', 1, -4],
+  ['y', -1, 4],
+] as const)('launches a nearby letter away along %s (sign %i, depth offset %i)', (axis, sign, depth) => {
+  const camera = view()
+  camera.position.set(12, 4, -14)
+  camera.lookAt(center)
+  camera.updateMatrixWorld()
+  const home = new Vector3(0, 0, depth)
+  home[axis] = sign * 0.65
+  home.applyQuaternion(camera.quaternion)
+  const sim = createLetters([{ home, hull }], camera, center)
+  try {
+    sim.blast(center, 1)
+    advance(sim, 6)
+    const before = home.clone().project(camera)
+    const after = sim.letters[0]!.position.clone().project(camera)
+    // Cover more than a letter width in 100 ms, regardless of spin and depth.
+    const travel = sign * (after[axis] - before[axis])
+    expect(travel).toBeGreaterThan(0.13 * (axis === 'y' ? camera.aspect : 1))
+  } finally {
+    sim.dispose()
   }
-  const normal = drop(3)
-  expect(normal.hits).toBe(1)
-  expect(normal.velocity).toBeGreaterThan(0)
-  expect(drop(30)).toEqual({ hits: 0, velocity: normal.velocity })
+})
+
+it('launches center hits visibly and scales the outward push with proximity and power', () => {
+  const camera = view()
+  const sim = createLetters([{ home: center, hull }], camera, center)
+  const { body } = sim.letters[0]!
+  try {
+    sim.blast(center, 1)
+    expect(Math.hypot(body.linvel().x, body.linvel().y)).toBeGreaterThan(18)
+    const speed = (distance: number, power: number) => {
+      sim.blast(new Vector3(-distance, 0, 0), power)
+      const outward = new Vector3(camera.position.z, 0, -distance).normalize()
+      return outward.dot(body.linvel())
+    }
+    const near = speed(0.5, 1)
+    expect(near).toBeGreaterThan(2 * speed(5, 1))
+    expect(speed(0.5, 2)).toBeCloseTo(2 * near)
+    expect(speed(0.5, 0)).toBe(0)
+  } finally {
+    sim.dispose()
+  }
 })

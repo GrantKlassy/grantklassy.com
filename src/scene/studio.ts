@@ -28,7 +28,7 @@ export function buildStudio(
   let simulation: { physics: Letters; input: ReturnType<typeof bindInput> } | undefined
 
   function connect(create: typeof createLetters) {
-    const physics = create(word, stage.onImpact, camera, orbit.target)
+    const physics = create(word, camera, orbit.target)
     const input = bindInput(canvas, camera, orbit, meshes, physics, wake, framing.finishApproach, explode)
     simulation = { physics, input }
   }
@@ -90,9 +90,9 @@ export function buildStudio(
     switch (action) {
       case 'enter':
         input.reset()
-        if (tap && !input.pick(tap) && framing.light === 0) {
-          // A background tap in the distant front view would fly off screen
-          // as the camera moves in. Aim it on the incoming view's open plane.
+        if (tap && !input.pick(tap) && framing.light === 0 && !stage.nearRestingWord(input.point)) {
+          // Keep taps in the gaps or within one letter width of the word
+          // anchored to it. Distant background taps would zoom off screen.
           framing.burstPoint(input.pointer, input.point)
           input.focus.copy(input.point)
         }
@@ -156,18 +156,15 @@ export function buildStudio(
     physics.attract(input.point, reduced.matches ? 0 : charge)
     if (state.debug) publishCamera(camera, orbit)
     const alpha = physics.moving ? physics.step(dt, visibleHeightRatio) : 1
-    const depth = state.returning
-      ? MathUtils.lerp(cfg.playDepth, cfg.frontDepth, framing.progress)
-      : state.active
-        ? cfg.playDepth
-        : cfg.frontDepth
+    const link = state.returning ? framing.progress : state.active ? 0 : 1
+    const depth = MathUtils.lerp(cfg.playDepth, cfg.frontDepth, link)
     for (const [i, letter] of physics.letters.entries()) {
       const mesh = meshes[i]!
       mesh.scale.z = depth
       mesh.position.lerpVectors(letter.previous, letter.position, alpha)
       mesh.quaternion.slerpQuaternions(letter.lastRotation, letter.rotation, alpha)
     }
-    stage.update(input, { charge, delta, simulationDelta: dt, reveal: framing.light, visibleHeightRatio })
+    stage.update(input, { charge, delta, simulationDelta: dt, reveal: framing.light, link })
     // Physics runs from the opening burst until assembly takes over.
     return physics.moving || framing.progress < 1
   }

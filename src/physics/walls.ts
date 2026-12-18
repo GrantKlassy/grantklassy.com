@@ -103,5 +103,5 @@ export function createWalls(world: RAPIER.World) {
     return true
   }
 
-  return { update, fit, bottom }
+  return { update, fit }
 }

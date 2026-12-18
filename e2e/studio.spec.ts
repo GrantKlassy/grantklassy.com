@@ -52,7 +52,7 @@ async function expectMobileEdges(page: Page) {
   }
 }
 
-async function ink(page: Page) {
+async function ink(page: Page, bottom = 0.76) {
   // Measure the blue word at rest and bright letters against the burst background.
   const { width, height } = page.viewportSize()!
   const pixels = await sharp(await page.screenshot())
@@ -65,7 +65,7 @@ async function ink(page: Page) {
     left = width,
     right = 0,
     top = height
-  for (let y = 0; y < height * 0.76; y++) {
+  for (let y = 0; y < height * bottom; y++) {
     for (let x = 0; x < width; x++) {
       const red = pixels[(width * y + x) * 3]!
       if (darkBackdrop ? red > 128 : red < 96) {
@@ -198,7 +198,9 @@ test('three seconds without clicking start a one-second return even with pointer
   await expect(canvas).toBeVisible()
   await page.clock.fastForward(500)
   await expectPageBackground(page, 'rgb(131, 131, 134)')
-  const halfway = await ink(page)
+  // The fading underline can span the viewport while zoomed in. Measure
+  // the letters above the centerline to track their return independently.
+  const halfway = await ink(page, 0.5)
   expect(halfway.width).toBeGreaterThan(180)
   expect(halfway.width).toBeLessThan(page.viewportSize()!.width * 0.89)
   await page.clock.fastForward(499)
@@ -216,6 +218,43 @@ test('three seconds without clicking start a one-second return even with pointer
   await expect(page.locator('[aria-pressed=true]')).toHaveCount(0)
   const width = page.viewportSize()!.width
   await expect.poll(async () => (await ink(page)).width).toBeGreaterThan(width * 0.6)
+})
+
+test('letter blue and underline opacity follow the eased return @mobile', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') })
+  // Black metal isolates the blue contribution. Keep the word level so
+  // a single row covers the full width of the translucent underline.
+  await seedSettings(page, { ...stillLetters, brightness: 0, yaw: 0, elevation: 0, flash: 0 })
+  await page.goto('/')
+  await expect(page.locator('[data-ready]')).toHaveAttribute('data-ready', 'true')
+  await page.clock.pauseAt(new Date('2026-01-01T12:01:00Z'))
+  await page.keyboard.press('Enter')
+  await page.clock.fastForward(1000)
+  await page.keyboard.press('Escape')
+  const { width, height } = page.viewportSize()!
+  for (const [delay, blue] of [
+    [500, 128],
+    [250, 218],
+  ] as const) {
+    await page.clock.fastForward(delay)
+    const pixels = await frame(page)
+    let letters = 0
+    let underline = 0
+    for (let y = 0; y < height; y++) {
+      let line = 0
+      for (let x = 0; x < width; x++) {
+        const i = (y * width + x) * 3
+        const r = pixels[i]!
+        const b = pixels[i + 2]!
+        if (r < 3 && Math.abs(b - blue) < 4) letters++
+        // The background adds nearly equal red and blue under the line.
+        if (r > 20 && Math.abs(b - r - blue) < 10) line++
+      }
+      underline = Math.max(underline, line)
+    }
+    expect(letters).toBeGreaterThan(500)
+    expect(underline).toBeGreaterThan(150)
+  }
 })
 
 test('WebGL2 supports throwing, orbit, zoom, charge and reset', async ({ page }) => {

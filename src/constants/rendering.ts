@@ -31,16 +31,6 @@ export const edgeColor = background.center.map((channel, i) =>
 export const lighting = {
   followRate: 10,
   lampLift: 2,
-  poolWidth: 5,
-  poolDepth: 4,
-  shadowCeiling: 3.6,
-  shadowOffset: 0.032,
-  shadowRecession: 0.26,
-  shadowWidth: 1.25,
-  shadowPadding: 0.65,
-  shadowDepth: 0.96,
-  shadowWidthGrowth: 0.46,
-  shadowDepthGrowth: 0.45,
 } as const
 
 export const reducedMotion = { impulse: 0.24, flash: 0.24, sparks: 0.1 } as const
@@ -66,7 +56,4 @@ export const spark = {
   lifeRange: 0.6,
   minSize: 0.09,
   sizeRange: 0.11,
-  impactLifetime: 0.32,
-  impactSize: 0.6,
-  impactFlashPerSpeed: 0.025,
 } as const

@@ -2,7 +2,7 @@ import { MeshBasicNodeMaterial, Vector2, Vector3 } from 'three/webgpu'
 import {
   abs,
   cameraPosition,
-  clamp,
+  color,
   cos,
   dot,
   exp,
@@ -20,12 +20,11 @@ import {
   screenUV,
   smoothstep,
   uniform,
-  uv,
   vec2,
   vec3,
   vec4,
 } from 'three/tsl'
-import { background } from '../constants/rendering'
+import { background, restingLink } from '../constants/rendering'
 
 // Everything in this studio is shaded in display space. The same nodes compile
 // to WGSL and GLSL, including the moving light and the reflected strip lights.
@@ -40,8 +39,8 @@ export function makeLight() {
   const brightness = uniform(1)
   const edges = uniform(1)
   const highlights = uniform(1)
-  const opacity = uniform(0)
-  const light = { lamp, pointer, aspect, flash, strength, tint, reveal, brightness, edges, highlights, opacity }
+  const link = uniform(1)
+  const light = { lamp, pointer, aspect, flash, strength, tint, reveal, brightness, edges, highlights, link }
 
   const n = normalWorld
   const v = normalize(cameraPosition.sub(positionWorld))
@@ -76,8 +75,9 @@ export function makeLight() {
     .mul(flash.mul(1.65).add(strength.mul(0.11)))
     .add(spec.mul(0.74).mul(strength).mul(highlights))
     .add(rim.mul(0.21))
-  const metal = new MeshBasicNodeMaterial()
-  metal.colorNode = mix(silver, chrome, side.mul(edges)).add(moving).mul(brightness).mul(reveal)
+  const metal = mix(silver, chrome, side.mul(edges)).add(moving).mul(brightness)
+  const letters = new MeshBasicNodeMaterial()
+  letters.colorNode = mix(metal, color(restingLink.color), link)
 
   const backdrop = new MeshBasicNodeMaterial({ depthTest: false, depthWrite: false })
   backdrop.vertexNode = vec4(positionLocal.xy, 0.999, 1)
@@ -89,15 +89,5 @@ export function makeLight() {
   const glow = cos(vec3(tint).add(channels)).mul(0.5).add(0.5)
   backdrop.colorNode = mix(vec3(1), dark.add(glow.mul(aura)), reveal)
 
-  const shadow = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false })
-  const xy = uv().sub(0.5)
-  const falloff = dot(xy, xy)
-  shadow.colorNode = vec3(0)
-  shadow.opacityNode = exp(falloff.mul(-24)).mul(opacity).mul(reveal)
-  const pool = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false })
-  pool.colorNode = glow.mul(0.72).add(0.25)
-  pool.opacityNode = exp(falloff.mul(-20))
-    .mul(clamp(flash.add(strength.mul(0.12)), 0, 0.85))
-    .mul(reveal)
-  return { light, metal, backdrop, shadow, pool }
+  return { light, letters, backdrop }
 }

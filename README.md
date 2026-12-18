@@ -1,6 +1,6 @@
 # [grantklassy.com](https://www.grantklassy.com)
 
-At rest, **grantklassy** looks like a blue, underlined link on white. The first click or tap anywhere removes the underline and switches the letters to their metallic finish. The camera moves in as the letters scatter against a dark background. The blue and underline return when the word finishes reassembling.
+At rest, **grantklassy** looks like a blue, underlined link on white. The first click or tap anywhere removes the underline and switches the letters to their metallic finish. The camera moves in as the letters scatter against a dark background. As the word reassembles, the metal fades to blue and the underline fades in at the same pace as the letters flatten.
 
 The word is a single 3D scene from the first frame. A front-facing perspective camera frames eleven letter meshes at a default width of 160 CSS pixels. The model renders while the physics engine loads. Letter depth starts at 0.001, jumps to 1 on the first blast and eases back to 0.001 as the word reassembles.
 
@@ -20,7 +20,9 @@ The word is a single 3D scene from the first frame. A front-facing perspective c
 | Toggle scene settings    | Sliders button at the bottom                | D                                       |
 | Return to the front view | Debug settings → Front                      | Escape                                  |
 
-Letters bounce off all four edges of the window. Zoom out to give them more room. The walls follow the camera as you orbit, pan or resize the window. If an edge moves past a letter, the letter moves back into view and keeps its velocity. You can click or hold anywhere in the scene to create an explosion.
+Letters bounce off all four edges of the window. Zoom out to give them more room. The walls follow the camera as you orbit, pan or resize the window. If an edge moves past a letter, the letter moves back into view and keeps its velocity.
+
+Click or hold anywhere in the scene to create an explosion. Letters close to the tap on screen get a stronger outward push, even when they’re at different depths. Only explosions produce sparks and flashes.
 
 The letters stay in zero gravity from the opening click through every blast, grab and throw. Three seconds after the last click or tap, a single one-second transition pulls the camera back, turns it front-on, reassembles the letters and fades the lighting. Moving the pointer, scrolling and keyboard shortcuts don't extend the deadline. A held gesture pauses the countdown until release.
 
@@ -39,8 +41,7 @@ Press **D** at any time, use the sliders icon after a burst or open `/?debug`.
 - **Physics → Letter depth** adjusts the current mode. Use **Front** and **Burst** to edit the two depths separately. Saving or copying settings includes both.
 - **Physics → Drag threshold (px)** sets how far a pointer must move to turn a tap into a drag. **Max throw speed** and **Max throw spin** cap the motion after applying throw power.
 - **Physics → Show bounding box** marks the four screen edges in cyan. The outline stays visible when you close the panel or the camera returns to the front. Uncheck it or reload to hide it.
-- **Explosions** controls how blast strength falls off with distance and how visible the charge rings are. **Impact threshold** sets the minimum change in speed for floor effects. **Impact cooldown (s)** limits how often each letter triggers them.
-- **Lighting → Impact flash cap** sets the brightest floor flash. **Particles → Impact sparks (%)** sets the fraction of the normal spark count emitted on contact. **Impact power** changes their launch speed.
+- **Explosions** controls how blast strength falls off with distance and how visible the charge rings are.
 - **Particles** launch evenly in all directions from the blast point. Spark hue and spread both default to 360°, so each spark gets a random color from the whole rainbow. **Trail rate (Hz)** controls the spacing between successive trail dots. Higher rates place them closer together.
 - Click a highlighted label to reset that value. **Defaults** restores the built-in settings for the current session.
 - **Save locally** writes the current values to this browser. To clear custom values, choose **Defaults** and then **Save locally**.
@@ -73,7 +74,7 @@ Run `npm run format` to apply Prettier. CI checks formatting before testing. The
 ## Implementation
 
 - Vite builds the static site. React manages the controls and Zustand carries discrete commands. React Three Fiber coordinates the canvas, Drei handles orbit controls and `src/scene/framing.ts` eases the camera moves. `src/scene/stage.ts` owns the meshes, lighting and visual effects.
-- Three.js renders the bevels, reflections, moving light and shadows with TSL on WebGPU or WebGL2. Fireworks use a single instanced mesh with pixelated sprites and stepped trails. The last idle frame uses a higher resolution where the pixel budget permits.
+- Three.js renders the bevels, metallic reflections and moving light with TSL on WebGPU or WebGL2. Fireworks use a single instanced mesh with pixelated sprites and stepped trails. The last idle frame uses a higher resolution where the pixel budget permits.
 - Rapier WASM runs at 60 fixed steps per second with interpolation between poses. Each letter has its own convex hull. The visible holes and concave edges are exact for pointer picking but simplified for collisions.
 - `npm run assets` regenerates `public/letters.glb` from the packaged Manrope font. Fontkit reads the outlines, Clipper joins overlapping strokes, Three.js creates bevels and glTF Transform writes the Meshopt-compressed asset.
 

@@ -37,7 +37,7 @@ export function makeBurst() {
   }))
   let next = 0
 
-  function spawn(at: Vector3, power: number, amount: number, impact = false) {
+  function spawn(at: Vector3, power: number, amount: number) {
     const total = Math.min(capacity, amount)
     const powerScale = Math.sqrt(power)
     for (let i = 0; i < total; i++) {
@@ -45,10 +45,10 @@ export function makeBurst() {
       // Keep the projected spread close to the original front view as sparks travel in 3D.
       const speed = (spark.minSpeed + Math.random() * spark.speedRange) * powerScale
       bit.age = 0
-      bit.life = (spark.minLife + Math.random() * spark.lifeRange) * (impact ? spark.impactLifetime : 1)
+      bit.life = spark.minLife + Math.random() * spark.lifeRange
       bit.start.copy(at)
       bit.velocity.randomDirection().multiplyScalar(speed)
-      bit.size = (spark.minSize + Math.random() * spark.sizeRange) * (impact ? spark.impactSize : 1)
+      bit.size = spark.minSize + Math.random() * spark.sizeRange
       bit.hue = Math.random() - 0.5
     }
   }

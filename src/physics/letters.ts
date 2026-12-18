@@ -7,14 +7,13 @@ import { fixedStepper } from './step'
 import { createWalls } from './walls'
 
 export type Glyph = { home: Vector3; hull: Float32Array }
-type Impact = (speed: number, position: Vector3) => void
 let init: Promise<void> | undefined
 export const prepare = () => (init ??= RAPIER.init())
 const identity = new Quaternion()
 const zero = new Vector3()
 const randomSigned = () => Math.random() * 2 - 1
 
-export function createLetters(glyphs: Glyph[], impact: Impact, camera: PerspectiveCamera, focus: Vector3) {
+export function createLetters(glyphs: Glyph[], camera: PerspectiveCamera, focus: Vector3) {
   const world = new RAPIER.World({ x: 0, y: 0, z: 0 })
   world.timestep = stepSeconds
   const walls = createWalls(world)
@@ -35,7 +34,6 @@ export function createLetters(glyphs: Glyph[], impact: Impact, camera: Perspecti
       previous: home.clone(),
       rotation: new Quaternion(),
       lastRotation: new Quaternion(),
-      lastImpact: -1,
     }
   })
   // Keep settings used by the next step current, but only write through to
@@ -79,6 +77,7 @@ export function createLetters(glyphs: Glyph[], impact: Impact, camera: Perspecti
   const well = new Vector3()
   const target = new Vector3()
   const force = new Vector3()
+  const blastAxis = new Vector3()
   const velocity = new Vector3()
   const spin = new Vector3()
   const direction = new Quaternion()
@@ -118,21 +117,31 @@ export function createLetters(glyphs: Glyph[], impact: Impact, camera: Perspecti
     held = -1
     pull = 0
     moving = true
+    // Measure proximity to the tap ray. A letter can be right beside the
+    // pointer on screen even when it's well behind the explosion in 3D.
+    blastAxis.subVectors(point, camera.position).normalize()
+    if (!blastAxis.lengthSq()) camera.getWorldDirection(blastAxis)
     for (const l of letters) {
       l.previous.copy(l.position)
       l.lastRotation.copy(l.rotation)
       const delta = force.subVectors(l.position, point)
-      const sign = Math.sign(delta.x) || 1
-      const falloff = Math.exp(-delta.length() * config.falloff)
+      delta.addScaledVector(blastAxis, -delta.dot(blastAxis))
+      const distance = delta.length()
+      if (distance < 1e-6) {
+        // A dead-center hit still needs an outward direction.
+        delta.set(0, 1, 0).applyQuaternion(camera.quaternion).cross(blastAxis)
+        delta.applyAxisAngle(blastAxis, Math.random() * 2 * Math.PI)
+      }
+      delta.normalize()
+      const falloff = Math.exp(-distance * config.falloff)
       const strength = (launch.baseStrength + launch.distanceStrength * falloff) * config.impulse
+      // Randomize the sideways and depth components without cancelling the push.
       velocity
-        .set(
-          sign * (launch.lateralSpeed + randomSigned() * launch.lateralSpread),
-          launch.lift + randomSigned() * launch.spread,
-          randomSigned() * launch.spread,
-        )
+        .crossVectors(blastAxis, delta)
+        .multiplyScalar(randomSigned() * launch.spread)
+        .addScaledVector(blastAxis, randomSigned() * launch.spread)
+        .addScaledVector(delta, launch.radialSpeed + launch.closeBoost * falloff)
         .multiplyScalar(strength)
-        .addScaledVector(delta.normalize(), strength * launch.radialSpeed)
       spin.set(randomSigned(), randomSigned(), randomSigned()).multiplyScalar(launch.spinSpeed * strength)
       l.body.setLinvel(velocity.multiplyScalar(power), true)
       l.body.setAngvel(spin.multiplyScalar(power * config.spin), true)
@@ -187,16 +196,6 @@ export function createLetters(glyphs: Glyph[], impact: Impact, camera: Perspecti
       // A fast spin can carry a corner past the contact plane in one tick.
       // Correct the pose while leaving the rebound velocity to Rapier.
       fitLetter(l)
-      if (elapsed - l.lastImpact < config.impactCooldown) continue
-      world.contactPair(l.collider, walls.bottom, manifold => {
-        let impulse = 0
-        for (let i = 0; i < manifold.numContacts(); i++) impulse += manifold.contactImpulse(i)
-        const speed = impulse / l.body.mass()
-        if (speed > config.impactThreshold) {
-          impact(speed, l.position)
-          l.lastImpact = elapsed
-        }
-      })
     }
   })
 

@@ -61,13 +61,15 @@ it('reads older settings, migrates the old palette and saves only known values o
       zoom: 1.127,
       gravity: -500,
       idle: '9',
+      impactSparks: 12.5,
+      shadows: 0.8,
       unknown: 42,
     }),
   )
   const loaded = loadSettings()
   expect(loaded).toEqual({ ...defaults, zoom: 1.13 })
   useTuning.setState(loaded)
-  tune('impactSparks', 12.5)
+  tune('spread', 12)
   tune('throwSpin', 0)
   expect(storage.setItem).not.toHaveBeenCalled()
   expect(saveSettings()).toBe(true)

@@ -7,11 +7,9 @@ export const minWallHalfExtent = 3
 export const launch = {
   baseStrength: 0.48,
   distanceStrength: 0.62,
-  lateralSpeed: 2.3,
-  lateralSpread: 3.4,
-  lift: 2,
   spread: 8,
-  radialSpeed: 2.8,
+  radialSpeed: 5,
+  closeBoost: 6,
   spinSpeed: 14,
 } as const
 
