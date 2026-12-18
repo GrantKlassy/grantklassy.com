@@ -91,14 +91,15 @@ export function createStage(word: Word, camera: PerspectiveCamera, target: Vecto
       simulationDelta: number
       reveal: number
       link: number
+      underlineOpacity: number
     },
   ) {
     const { charge, delta, simulationDelta: dt, reveal, link } = frame
     const cfg = settings()
     time += dt
     light.link.value = link
-    line.opacity = link
-    underline.visible = link > 0
+    line.opacity = frame.underlineOpacity
+    underline.visible = line.opacity > 0
     if (light.reveal.value !== reveal) {
       light.reveal.value = reveal
       setPageBackground(reveal)

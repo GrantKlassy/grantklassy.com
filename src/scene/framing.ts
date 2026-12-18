@@ -26,6 +26,7 @@ export function createFraming(
   let target = front
   let start = 0
   let duration = 0
+  let elapsed = 0
   let progress = 1
 
   function apply(t: number) {
@@ -66,6 +67,7 @@ export function createFraming(
     if (target.theta - from.theta > Math.PI) from.theta += 2 * Math.PI
     start = now
     duration = durationMs
+    elapsed = 0
     apply(duration ? 0 : 1)
   }
 
@@ -127,12 +129,18 @@ export function createFraming(
     get progress() {
       return progress
     },
+    // Use real time for the last part of a move, independent of camera easing.
+    endProgress(lastMs: number) {
+      if (progress === 1) return 1
+      return MathUtils.smoothstep(elapsed, Math.max(0, duration - lastMs), duration)
+    },
     finishApproach() {
       if (target === burst && progress < 1) apply(1)
     },
     update(now = performance.now()) {
       if (progress === 1) return
-      const t = Math.min(1, (now - start) / duration)
+      elapsed = now - start
+      const t = Math.min(1, elapsed / duration)
       apply(t === 1 ? 1 : target === front ? easeBack(t) : easeApproach(t))
     },
   }

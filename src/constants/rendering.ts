@@ -14,7 +14,7 @@ export const resolution = {
 } as const
 
 // World units so the underline scales with the word.
-export const restingLink = { color: 0x0000ff, gap: 0.16, thickness: 0.15 } as const
+export const restingLink = { color: 0x0000ff, gap: 0.16, thickness: 0.15, underlineFadeMs: 200 } as const
 
 export const background = {
   center: [0.105, 0.107, 0.17],

@@ -52,7 +52,7 @@ async function expectMobileEdges(page: Page) {
   }
 }
 
-async function ink(page: Page, bottom = 0.76) {
+async function ink(page: Page) {
   // Measure the blue word at rest and bright letters against the burst background.
   const { width, height } = page.viewportSize()!
   const pixels = await sharp(await page.screenshot())
@@ -65,7 +65,7 @@ async function ink(page: Page, bottom = 0.76) {
     left = width,
     right = 0,
     top = height
-  for (let y = 0; y < height * bottom; y++) {
+  for (let y = 0; y < height * 0.76; y++) {
     for (let x = 0; x < width; x++) {
       const red = pixels[(width * y + x) * 3]!
       if (darkBackdrop ? red > 128 : red < 96) {
@@ -198,9 +198,7 @@ test('three seconds without clicking start a one-second return even with pointer
   await expect(canvas).toBeVisible()
   await page.clock.fastForward(500)
   await expectPageBackground(page, 'rgb(131, 131, 134)')
-  // The fading underline can span the viewport while zoomed in. Measure
-  // the letters above the centerline to track their return independently.
-  const halfway = await ink(page, 0.5)
+  const halfway = await ink(page)
   expect(halfway.width).toBeGreaterThan(180)
   expect(halfway.width).toBeLessThan(page.viewportSize()!.width * 0.89)
   await page.clock.fastForward(499)
@@ -220,7 +218,9 @@ test('three seconds without clicking start a one-second return even with pointer
   await expect.poll(async () => (await ink(page)).width).toBeGreaterThan(width * 0.6)
 })
 
-test('letter blue and underline opacity follow the eased return @mobile', async ({ page }) => {
+test('letters turn blue throughout the return and the underline fades in over the last 200 ms @mobile', async ({
+  page,
+}) => {
   await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') })
   // Black metal isolates the blue contribution. Keep the word level so
   // a single row covers the full width of the translucent underline.
@@ -232,9 +232,11 @@ test('letter blue and underline opacity follow the eased return @mobile', async 
   await page.clock.fastForward(1000)
   await page.keyboard.press('Escape')
   const { width, height } = page.viewportSize()!
-  for (const [delay, blue] of [
-    [500, 128],
-    [250, 218],
+  for (const [delay, blue, lineBlue] of [
+    [500, 128, 0],
+    [300, 231, 0],
+    [100, 249, 128],
+    [100, 255, 255],
   ] as const) {
     await page.clock.fastForward(delay)
     const pixels = await frame(page)
@@ -247,13 +249,14 @@ test('letter blue and underline opacity follow the eased return @mobile', async 
         const r = pixels[i]!
         const b = pixels[i + 2]!
         if (r < 3 && Math.abs(b - blue) < 4) letters++
-        // The background adds nearly equal red and blue under the line.
-        if (r > 20 && Math.abs(b - r - blue) < 10) line++
+        // Only the underline has an unbroken blue run across the word.
+        // Subtract the nearly neutral background to measure its opacity.
+        line = b - r > 30 ? line + 1 : 0
+        if (line >= 150) underline = Math.max(underline, b - r)
       }
-      underline = Math.max(underline, line)
     }
     expect(letters).toBeGreaterThan(500)
-    expect(underline).toBeGreaterThan(150)
+    expect(Math.abs(underline - lineBlue)).toBeLessThan(10)
   }
 })
 

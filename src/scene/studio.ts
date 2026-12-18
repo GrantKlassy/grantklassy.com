@@ -1,7 +1,7 @@
 import { MathUtils, Vector3, type PerspectiveCamera } from 'three/webgpu'
 import { keyOrbitRadians, type OrbitValue } from '../constants/camera'
 import { maxFrameSeconds } from '../constants/physics'
-import { reducedMotion } from '../constants/rendering'
+import { reducedMotion, restingLink } from '../constants/rendering'
 import type { Settings } from '../constants/tuning'
 import type { createLetters, Letters } from '../physics/letters'
 import { change, studio, useStudio, type Action, type Tap } from '../state'
@@ -157,6 +157,7 @@ export function buildStudio(
     if (state.debug) publishCamera(camera, orbit)
     const alpha = physics.moving ? physics.step(dt, visibleHeightRatio) : 1
     const link = state.returning ? framing.progress : state.active ? 0 : 1
+    const underlineOpacity = state.returning ? framing.endProgress(restingLink.underlineFadeMs) : link
     const depth = MathUtils.lerp(cfg.playDepth, cfg.frontDepth, link)
     for (const [i, letter] of physics.letters.entries()) {
       const mesh = meshes[i]!
@@ -164,7 +165,7 @@ export function buildStudio(
       mesh.position.lerpVectors(letter.previous, letter.position, alpha)
       mesh.quaternion.slerpQuaternions(letter.lastRotation, letter.rotation, alpha)
     }
-    stage.update(input, { charge, delta, simulationDelta: dt, reveal: framing.light, link })
+    stage.update(input, { charge, delta, simulationDelta: dt, reveal: framing.light, link, underlineOpacity })
     // Physics runs from the opening burst until assembly takes over.
     return physics.moving || framing.progress < 1
   }

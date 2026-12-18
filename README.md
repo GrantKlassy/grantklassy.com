@@ -1,6 +1,6 @@
 # [grantklassy.com](https://www.grantklassy.com)
 
-At rest, **grantklassy** looks like a blue, underlined link on white. The first click or tap anywhere removes the underline and switches the letters to their metallic finish. The camera moves in as the letters scatter against a dark background. As the word reassembles, the metal fades to blue and the underline fades in at the same pace as the letters flatten.
+At rest, **grantklassy** looks like a blue, underlined link on white. The first click or tap anywhere removes the underline and switches the letters to their metallic finish. The camera moves in as the letters scatter against a dark background. As the word reassembles, the letters flatten and fade to blue. The underline fades in during the final 0.2 seconds.
 
 The word is a single 3D scene from the first frame. A front-facing perspective camera frames eleven letter meshes at a default width of 160 CSS pixels. The model renders while the physics engine loads. Letter depth starts at 0.001, jumps to 1 on the first blast and eases back to 0.001 as the word reassembles.
 

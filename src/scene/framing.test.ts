@@ -10,6 +10,20 @@ function setup() {
   return { camera, orbit, framing }
 }
 
+it.each([100, 1000, 2500])('times the final fade against a %i ms return', duration => {
+  const { framing } = setup()
+  framing.move(false, 0)
+  framing.move(true, duration, 100)
+  const end = 100 + duration
+  const fade = Math.min(200, duration)
+  framing.update(end - fade)
+  expect(framing.endProgress(200)).toBe(0)
+  framing.update(end - fade / 2)
+  expect(framing.endProgress(200)).toBeCloseTo(0.5)
+  framing.update(end)
+  expect(framing.endProgress(200)).toBe(1)
+})
+
 it('returns from a panned rear view without flying through the letters', () => {
   const { camera, orbit, framing } = setup()
   const front = camera.position.clone()
